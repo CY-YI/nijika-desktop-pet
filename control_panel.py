@@ -131,12 +131,13 @@ class ControlApplication:
             online = 0 <= age < 12
             return {"online": online, "active_notice_id": status.get("active_notice_id"),
                     "window_visible": bool(status.get("window_visible")),
+                    "bubble_visible": bool(status.get("bubble_visible", status.get("window_visible"))),
                     "supports_control": bool(status.get("supports_control")),
                     "desktop_playback": bool(online and status.get("desktop_playback")),
                     "interaction_action": status.get("interaction_action") if online else None,
                     "applied_revision": status.get("applied_revision", -1)}
         except (OSError, ValueError, TypeError):
-            return {"online": False, "window_visible": False, "supports_control": False,
+            return {"online": False, "window_visible": False, "bubble_visible": False, "supports_control": False,
                     "desktop_playback": False, "interaction_action": None, "applied_revision": -1}
 
     def notice(self, request_id: str) -> dict:
@@ -148,7 +149,7 @@ class ControlApplication:
         renderer = self.renderer()
         result = item.result()
         result.pop("reply_text", None)
-        return {**result, "visible": bool(renderer["online"] and renderer["window_visible"] and
+        return {**result, "visible": bool(renderer["online"] and renderer["bubble_visible"] and
                                           renderer.get("active_notice_id") == request_id)}
 
     def state(self) -> dict:
