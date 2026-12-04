@@ -1,5 +1,45 @@
 # 内部接口
 
+## 固定语音通道（2026-12-05）
+
+`assets/voice/nijika/gpt-sovits/voice-channel.json` 是桌宠读取的数据清单：
+
+```json
+{
+  "version": 1,
+  "events": {
+    "task.choice": {
+      "variants": ["ask-choice-ja.wav", "ask-choice-02-ja.wav", "ask-choice-03-ja.wav"]
+    },
+    "interaction.pet": {
+      "variants": [
+        "interaction/pet-head-01-ja.wav",
+        "interaction/pet-head-02-ja.wav",
+        "interaction/pet-head-03-ja.wav"
+      ]
+    }
+  }
+}
+```
+
+每个事件可有 1–8 条相对 WAV 路径，同一事件按顺序轮换并跳过缺失文件。路径必须位于清单所在语音包内；绝对路径、`..` 越界路径和非 `.wav` 文件会被拒绝。新增台词只需增加文件与 `variants`，不需要改触发代码。
+
+| 事件 | 触发 | 自动播报 |
+| --- | --- | --- |
+| `task.choice` | Agent 的 2–3 项带说明选择 | 是，同一请求一次 |
+| `task.text_reply` | Agent 的开放式文字回复 | 是，同一请求一次 |
+| `task.complete` | 完成气泡的 ♪ 按钮 | 否，手动点播 |
+| `daily.greeting.morning` / `.noon` / `.evening` / `.night` | 每天首次启动，按 5–10 / 11–16 / 17–22 / 23–4 时选择 | 每天至多一次；缺省回退 `daily.greeting` |
+| `daily.break` / `daily.water` | 久坐或护眼 / 喝水提醒 | 是 |
+| `focus.start` / `focus.break_done` / `.pause` / `.resume` | 番茄钟开始 / 休息结束 / 暂停 / 继续 | 是 |
+| `interaction.pet` / `.poke` / `.nod` / `.shake` / `.dance` / `.lift` / `.feed` / `.drink` / `.focus_done` | 对应动作真正开始 | 是，按场景轮换 |
+| `companion.level_up` | 亲密度阶段提升且桌面空闲 | 是，同一阶段一次 |
+| `system.voice_on` | 菜单或设置开启语音 | 是 |
+
+设置项 `voice_enabled` 为布尔值，默认开启。`POST /api/voice/preview` 接受 `{"event":"daily.greeting"}` 等已登记试听事件，要求桌宠心跳在线，原子写入用户数据目录的 `voice-preview.json`；该文件只含随机请求 ID、事件名和时间，不进入通知数据库。桌宠以请求 ID 去重并强制播放一次，因此关闭语音后仍可用试听按钮确认扬声器。
+
+播放使用 `winsound.PlaySound(path, SND_FILENAME | SND_ASYNC | SND_NODEFAULT)`；`None` 用于停止当前音频。播放失败不抛出到 Win32 主循环，也不阻断气泡。完成气泡新增只读字段 `BubbleNotice.voice_event`，渲染层在小音符区域命中时调用 `_bubble_voice`，不改变 `render_bubble()` 原四元组返回结构和既有按钮索引。完成提醒的 ♪ 不受静音开关隐藏，点击属于一次明确的手动点播。
+
 ## Grok 来源解析（2026-11-18）
 
 - MCP 四工具的输入、输出和 `request_id` 回执不变。`resolve_source(...)` 继续返回独立的 `(agent, software)` 显示字段；新增真实 Grok 握手兼容：`grok-shell-*` 映射为 `("Grok", "Grok Build")`。

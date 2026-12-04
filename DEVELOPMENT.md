@@ -10,6 +10,7 @@
 4. `AGENT_SETUP.md`、`NOTIFICATION_PROTOCOL.md`：Agent 接入及自动提醒边界。
 5. `SKIN_FORMAT.md`：角色图片、多帧皮肤与导入格式。
 6. `REQUIREMENTS.md`、`TODO.md`、`CHANGELOG.md`：需求选择、未完成项与历史变更。
+7. `docs/README.md`：文档索引、维护规则和公开仓库边界。
 
 文档里的历史本机路径、提交和诊断目录属于开发记录，不能直接复制为你的安装位置。以当前安装目录和向导实际生成的路径为准。
 
@@ -25,6 +26,16 @@
 - `SOURCE_MANIFEST.json`：源码提交、分支与每项文件的 SHA-256。
 
 不包含原作者的 `.git/`、虚拟环境、消息库、客户端配置、登录信息、日志、备份或历史安装包。`.agents/` 是本项目的插件清单，和 `.git/` 是两个不同的目录。未纳入源码管理的本机视频原片和旧诊断截图也不属于此工程快照；当前桌宠所需图片均在 `assets/`。
+
+## 语音包（可选）
+
+公开仓库只提交 `assets/voice/nijika/gpt-sovits/voice-channel.json`、台词表和说明；WAV/MP3 是个人使用的角色语音衍生素材，已被 `.gitignore` 排除。本机开发需要听到语音时，把有权使用的 WAV 按清单中的相对路径放回 `assets/voice/nijika/gpt-sovits/`，再运行：
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_voice
+```
+
+有本地音频时，`test_bundled_manifest_resolves_to_real_pcm_wav_files` 会逐个检查 RIFF/WAVE 头；干净克隆没有音频时该项会跳过。设置中心的试听和正式构建都只读取清单中的相对路径，不读取模型权重或训练环境。
 
 ## 先运行附带程序
 

@@ -112,6 +112,7 @@ async def main(source: bool) -> None:
                             "暂不定稿，后续再说明修改要求。",
                         ),
                         kind="agent", duration=None, request_id=request_id, accepts_text=True,
+                        source="ChatGPT · Codex",
                     )
                 )
                 bubble = await until_window("NijikaDesktopPetBubbleWindow", image.size)

@@ -6,6 +6,20 @@
 
 新接入统一走 MAGPIE Library：选择目标、分发共享 MCP 与唯一提醒 Skill、在目标的新任务验收。当前步骤见 [接入手册](AGENT_SETUP.md)，下方旧的直连说明仅属历史。
 
+## 文档入口
+
+- 安装与接入：[安装指南](INSTALL.md) · [MAGPIE 接入手册](AGENT_SETUP.md)
+- 开发与接口：[源码开发指南](DEVELOPMENT.md) · [架构](ARCHITECTURE.md) · [接口清单](INTERFACES.md)
+- 需求与交付：[需求](REQUIREMENTS.md) · [当前待办](TODO.md) · [变更记录](CHANGELOG.md) · [回退](ROLLBACK.md)
+- 发布与文档维护：[发布检查单](PUBLISHING.md) · [文档索引与维护规则](docs/README.md)
+- 语音包：[语音目录说明](assets/voice/README.md) · [GPT-SoVITS 日语语音包](assets/voice/nijika/gpt-sovits/README.md)
+
+## 当前状态（2026-12-05）
+
+固定日语语音已部署到本机正式版：25 个事件、58 个 WAV / 58 个变体，覆盖任务选择/回复/完成、四时段问候、喝水与休息、专注开始/暂停/继续/结束、8 类互动和亲密度升级。全量 Python 测试 243 项，其中 242 项通过、1 项跳过；20 项前端测试通过，打包冒烟和正式安装试听通过。
+
+公开 GitHub 仓库只提交播放代码、`voice-channel.json`、台词表和说明。`assets/voice/**/*.wav` 与 `*.mp3` 属于个人使用的角色语音衍生素材，不随仓库分发；从公开仓库克隆后，需自行放入有权使用的音频才能听到语音。授权边界见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+
 准备学习或修改源码，请先读 [源码开发指南](DEVELOPMENT.md)：包含环境搭建、隔离运行、模块地图、测试与构建步骤。完整工程包额外附带已验证程序和 `SOURCE_MANIFEST.json`，不包含个人配置或运行数据。
 
 源码按 [MIT License](LICENSE) 发布；依赖和安装器翻译的声明见

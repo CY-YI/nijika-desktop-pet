@@ -132,6 +132,13 @@ class NotificationStore:
                 )
             """)
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS notice_voice_events (
+                    notification_id TEXT PRIMARY KEY,
+                    event TEXT NOT NULL,
+                    played_at INTEGER NOT NULL
+                )
+            """)
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS notice_host_reply_targets (
                     notification_id TEXT PRIMARY KEY,
                     client_id TEXT NOT NULL,
@@ -401,6 +408,19 @@ class NotificationStore:
             )
         return self.get(notice_id)
 
+    def claim_voice_event(self, notice_id: str, event: str) -> bool:
+        """Atomically mark an event as announced once for this request ID."""
+        if not re.fullmatch(r"[a-f0-9]{32}", notice_id):
+            return False
+        if not isinstance(event, str) or not re.fullmatch(r"[a-z][a-z0-9_.]{0,63}", event):
+            return False
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT OR IGNORE INTO notice_voice_events VALUES (?, ?, ?)",
+                (notice_id, event, int(time.time())),
+            )
+            return cursor.rowcount == 1
+
     def prune(self) -> None:
         now = int(time.time())
         with self._connect() as connection:
@@ -421,6 +441,9 @@ class NotificationStore:
             )
             connection.execute(
                 "DELETE FROM notice_host_reply_targets WHERE notification_id NOT IN (SELECT id FROM notifications)"
+            )
+            connection.execute(
+                "DELETE FROM notice_voice_events WHERE notification_id NOT IN (SELECT id FROM notifications)"
             )
             connection.execute(
                 "DELETE FROM codex_turn_state WHERE completion_notice_sent=0 "
