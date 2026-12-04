@@ -371,6 +371,7 @@ function syncSettings() {
   const form = $("#settings-form");
   for (const key of ["motion","width","expression"]) form.elements.namedItem(key).value = state.settings[key];
   form.elements.chat_enabled.checked = state.settings.chat_enabled;
+  if (form.elements.voice_enabled) form.elements.voice_enabled.checked = state.settings.voice_enabled !== false;
   previewMotion();
 }
 function previewMotion() {
@@ -631,6 +632,15 @@ $("#agent-form").addEventListener("submit",async event => {
 });
 
 $("#settings-form").addEventListener("change", previewMotion);
+window.addEventListener("nijika-voice-preview", () => guarded(async () => {
+  const hour = new Date().getHours();
+  const event = hour >= 5 && hour < 11 ? "daily.greeting.morning"
+    : hour >= 11 && hour < 17 ? "daily.greeting.noon"
+    : hour >= 17 && hour < 23 ? "daily.greeting.evening"
+    : "daily.greeting.night";
+  await api("/api/voice/preview",{event});
+  toast("已让虹夏在桌面试听问候语音。");
+}));
 $("#settings-form").addEventListener("submit",event => {
   event.preventDefault();
   guarded(async () => {

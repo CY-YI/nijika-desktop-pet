@@ -57,6 +57,14 @@ The developer selected `distribution/support.json` and
 public payment identifier and may be copied once the repository is public.
 Remove it before publication if that exposure is no longer desired.
 
+## Local-only assets
+
+The generated WAV/MP3 files under `assets/voice/` are personal-use character
+voice derivatives and are excluded by `.gitignore`. Public Git history,
+releases and source archives may contain `voice-channel.json` and the lyric
+documentation, but must not contain the audio files. See
+`assets/voice/README.md` and `THIRD_PARTY_NOTICES.md`.
+
 ## Local audit
 
 The latest read-only evidence is kept outside Git at

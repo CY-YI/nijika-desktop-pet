@@ -20,7 +20,18 @@ from support_bundle import application_directory, load_public_support, public_su
 EXPRESSIONS = ("curious", "happy", "worried", "sleepy", "wink", "thinking", "pout", "excited")
 SPRITES = (*EXPRESSIONS, "blink")
 DEFAULTS = {"width": 320, "motion": "lively", "expression": "curious",
-            "chat_enabled": True, "skin": "default"}
+            "chat_enabled": True, "voice_enabled": True, "skin": "default"}
+VOICE_PREVIEW_EVENTS = frozenset({
+    "daily.greeting", "daily.greeting.morning", "daily.greeting.noon",
+    "daily.greeting.evening", "daily.greeting.night",
+    "daily.break", "daily.water", "focus.start", "focus.break_done",
+    "focus.pause", "focus.resume",
+    "task.complete", "system.voice_on",
+    "interaction.pet", "interaction.poke",
+    "interaction.dance", "interaction.feed", "interaction.drink",
+    "interaction.focus_done", "interaction.nod", "interaction.shake",
+    "interaction.lift", "companion.level_up",
+})
 IDENTIFIER = re.compile(r"^[a-f0-9]{32}$")
 
 
@@ -51,7 +62,7 @@ class ControlStore:
             connection.close()
 
     def settings(self) -> dict:
-        return self.document("settings", {**DEFAULTS, "revision": 0})
+        return {**DEFAULTS, "revision": 0, **self.document("settings", {})}
 
     def update_settings(self, patch: dict) -> dict:
         if set(patch) - set(DEFAULTS):
@@ -64,6 +75,8 @@ class ControlStore:
             raise ValueError("请选择有效的表情。")
         if "chat_enabled" in patch and type(patch["chat_enabled"]) is not bool:
             raise ValueError("闲聊设置必须为开或关。")
+        if "voice_enabled" in patch and type(patch["voice_enabled"]) is not bool:
+            raise ValueError("语音设置必须为开或关。")
         connection = self.connect()
         try:
             with connection:
@@ -79,7 +92,8 @@ class ControlStore:
     @staticmethod
     def _current_settings(connection) -> dict:
         row = connection.execute("SELECT value FROM panel_preferences WHERE name='settings'").fetchone()
-        return json.loads(row[0]) if row else {**DEFAULTS, "revision": 0}
+        stored = json.loads(row[0]) if row else {}
+        return {**DEFAULTS, "revision": 0, **stored}
 
     @staticmethod
     def _save_settings(connection, current: dict, patch: dict) -> None:
@@ -94,6 +108,16 @@ class ControlStore:
             return [json.loads(row[0]) for row in connection.execute("SELECT value FROM panel_agents ORDER BY rowid")]
         finally:
             connection.close()
+
+    def request_voice_preview(self, event: str) -> dict:
+        if event not in VOICE_PREVIEW_EVENTS:
+            raise ValueError("不支持这个试听语音。")
+        payload = {"id": uuid.uuid4().hex, "event": event, "requested_at": time.time()}
+        target = self.root / "voice-preview.json"
+        temporary = target.with_name(".voice-preview.tmp")
+        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(target)
+        return payload
 
     def agent(self, agent_id: str) -> dict:
         return next((item for item in self.agents() if item["id"] == agent_id), {})

@@ -21,3 +21,12 @@ backups/
 .env
 .env.*
 !.env.example
+
+# Personal-use voice audio: commit manifests and docs, never the generated WAV/MP3.
+/assets/voice/**/*.wav
+/assets/voice/**/*.mp3
+
+# Local runtime state
+*.sqlite3
+voice-state.json
+voice-preview.json

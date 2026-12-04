@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "lines": [
+    {
+      "event": "task.complete",
+      "file": "task-complete-02-ja.wav",
+      "text": "おつかれさま！ちゃんと最後までやり切ったね。えらいえらい！"
+    },
+    {
+      "event": "task.complete",
+      "file": "task-complete-03-ja.wav",
+      "text": "終わったよー！ふふ、今日の仕事もいい感じ。ちょっと伸びをしよう？"
+    },
+    {
+      "event": "task.choice",
+      "file": "ask-choice-02-ja.wav",
+      "text": "ねえねえ、どっちにする？私はどっちでも付き合うよ。"
+    },
+    {
+      "event": "task.choice",
+      "file": "ask-choice-03-ja.wav",
+      "text": "選択肢が出てるよ。焦らなくていいから、ゆっくり選んでね。"
+    },
+    {
+      "event": "task.text_reply",
+      "file": "text-reply-02-ja.wav",
+      "text": "返事、待ってるね。あ、急かしてないよ、本当だよ？"
+    },
+    {
+      "event": "task.text_reply",
+      "file": "text-reply-03-ja.wav",
+      "text": "きみの言葉、聞かせて。ちゃんと待ってるからね。"
+    },
+    {
+      "event": "daily.greeting.morning",
+      "file": "greeting-morning-01-ja.wav",
+      "text": "おはよう！今日も一緒に、いい一日にしようね。"
+    },
+    {
+      "event": "daily.greeting.morning",
+      "file": "greeting-morning-02-ja.wav",
+      "text": "おはよう！朝のうちにひとつ片づけると、気分がいいよ。"
+    },
+    {
+      "event": "daily.greeting.noon",
+      "file": "greeting-noon-01-ja.wav",
+      "text": "お昼だよ！ちゃんと食べた？午後もぼちぼちいこうね。"
+    },
+    {
+      "event": "daily.greeting.noon",
+      "file": "greeting-noon-02-ja.wav",
+      "text": "お昼休み、ちゃんと取ってる？少し休むと、午後が楽になるよ。"
+    },
+    {
+      "event": "daily.greeting.evening",
+      "file": "greeting-evening-01-ja.wav",
+      "text": "こんばんは！今日もおつかれさま。夜は無理しすぎないでね。"
+    },
+    {
+      "event": "daily.greeting.evening",
+      "file": "greeting-evening-02-ja.wav",
+      "text": "夜になったね。今日できたことを、ひとつだけ褒めてから休もう？"
+    },
+    {
+      "event": "daily.greeting.night",
+      "file": "greeting-night-01-ja.wav",
+      "text": "こんな時間まで起きてるの？ほどほどにして、ちゃんと寝てね。"
+    },
+    {
+      "event": "daily.greeting.night",
+      "file": "greeting-night-02-ja.wav",
+      "text": "夜更かしさんだね。明日のきみのために、そろそろ休もう？"
+    },
+    {
+      "event": "daily.water",
+      "file": "water-01-ja.wav",
+      "text": "そろそろお水を飲もうね。はい、ひと口。"
+    },
+    {
+      "event": "daily.water",
+      "file": "water-02-ja.wav",
+      "text": "水分補給の時間だよ。きみの体、大事にしてあげて。"
+    },
+    {
+      "event": "daily.break",
+      "file": "take-a-break-02-ja.wav",
+      "text": "ちょっと休憩！肩を回して、深呼吸。はい、ワン・ツー。"
+    },
+    {
+      "event": "daily.break",
+      "file": "take-a-break-03-ja.wav",
+      "text": "休むのも練習のうちだよ。5分だけ、ぼーっとしよう？"
+    },
+    {
+      "event": "focus.start",
+      "file": "focus-start-01-ja.wav",
+      "text": "よーい、スタート！25分、一緒に集中しようね。"
+    },
+    {
+      "event": "focus.start",
+      "file": "focus-start-02-ja.wav",
+      "text": "集中タイム、始めるよ。終わったら拍手するからね。"
+    },
+    {
+      "event": "focus.break_done",
+      "file": "focus-break-done-01-ja.wav",
+      "text": "休憩おわり！さあ、次の一歩を始めようか。"
+    },
+    {
+      "event": "focus.break_done",
+      "file": "focus-break-done-02-ja.wav",
+      "text": "充電完了！また一緒にがんばろ。"
+    },
+    {
+      "event": "interaction.pet",
+      "file": "interaction/pet-head-03-ja.wav",
+      "text": "えへへ、今日はちょっとだけ甘えちゃおうかな。"
+    },
+    {
+      "event": "interaction.poke",
+      "file": "interaction/poke-cheek-03-ja.wav",
+      "text": "うわっ、またつついた！もう、しょうがないなあ。"
+    },
+    {
+      "event": "interaction.dance",
+      "file": "interaction/dance-03-ja.wav",
+      "text": "せーの、はい！…ふふ、きみも一緒に踊る？"
+    },
+    {
+      "event": "interaction.feed",
+      "file": "interaction/feed-03-ja.wav",
+      "text": "おいしい！これ、私の好きなやつ。ありがとね。"
+    },
+    {
+      "event": "interaction.drink",
+      "file": "interaction/drink-03-ja.wav",
+      "text": "はぁ、生き返るー。きみもひと口どう？"
+    },
+    {
+      "event": "interaction.focus_done",
+      "file": "interaction/focus-done-03-ja.wav",
+      "text": "完走、おめでとう！はい、ぎゅーって褒めてあげる。"
+    },
+    {
+      "event": "system.voice_on",
+      "file": "voice-on-ja.wav",
+      "text": "音声、オンにしたよ。これから、いっぱい話すね。"
+    }
+  ]
+}

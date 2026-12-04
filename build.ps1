@@ -7,6 +7,7 @@ $python = Join-Path $root '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) { $python = 'python' }
 $sprites = Join-Path $root 'assets\sprites'
 $controlUi = Join-Path $root 'control-ui'
+$voice = Join-Path $root 'assets\voice\nijika\gpt-sovits'
 $icon = Join-Path $root 'assets\icons\nijika-shortcut.ico'
 $outputRoot = if ([IO.Path]::IsPathRooted($OutputDirectory)) {
     [IO.Path]::GetFullPath($OutputDirectory)
@@ -34,7 +35,7 @@ function Copy-Component([string]$Name, [string]$RuntimeDirectory) {
 }
 
 # 桌宠与设置中心共用同一个 EXE：右键菜单或 `--control-panel` 打开设置窗口。
-& $python -m PyInstaller --noconfirm --clean --onedir --contents-directory '_nijika_pet_runtime' --windowed --name '虹夏桌宠' --icon $icon --distpath $components --workpath 'build' --specpath 'build' --collect-data webview --hidden-import webview --add-data "$sprites;assets\sprites" --add-data "$controlUi;control-ui" 'pet.py'
+& $python -m PyInstaller --noconfirm --clean --onedir --contents-directory '_nijika_pet_runtime' --windowed --name '虹夏桌宠' --icon $icon --distpath $components --workpath 'build' --specpath 'build' --collect-data webview --hidden-import webview --add-data "$sprites;assets\sprites" --add-data "$controlUi;control-ui" --add-data "$voice;assets\voice\nijika\gpt-sovits" 'pet.py'
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 Copy-Component '虹夏桌宠' '_nijika_pet_runtime'
 & $python -m PyInstaller --noconfirm --clean --onedir --console --name '虹夏MCP-v2' --distpath $outputRoot --workpath 'build' --specpath 'build' 'mcp_server.py'

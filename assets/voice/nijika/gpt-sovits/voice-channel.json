@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "events": {
+    "task.choice": {
+      "variants": ["ask-choice-ja.wav", "ask-choice-02-ja.wav", "ask-choice-03-ja.wav"]
+    },
+    "task.text_reply": {
+      "variants": ["text-reply-ja.wav", "text-reply-02-ja.wav", "text-reply-03-ja.wav"]
+    },
+    "task.complete": {
+      "variants": ["task-complete-ja.wav", "task-complete-02-ja.wav", "task-complete-03-ja.wav"]
+    },
+    "daily.greeting": {
+      "variants": ["greeting-ja.wav"]
+    },
+    "daily.greeting.morning": {
+      "variants": ["greeting-morning-01-ja.wav", "greeting-morning-02-ja.wav"]
+    },
+    "daily.greeting.noon": {
+      "variants": ["greeting-noon-01-ja.wav", "greeting-noon-02-ja.wav"]
+    },
+    "daily.greeting.evening": {
+      "variants": ["greeting-evening-01-ja.wav", "greeting-evening-02-ja.wav"]
+    },
+    "daily.greeting.night": {
+      "variants": ["greeting-night-01-ja.wav", "greeting-night-02-ja.wav"]
+    },
+    "daily.break": {
+      "variants": ["take-a-break-ja.wav", "take-a-break-02-ja.wav", "take-a-break-03-ja.wav"]
+    },
+    "daily.water": {
+      "variants": ["water-01-ja.wav", "water-02-ja.wav"]
+    },
+    "focus.start": {
+      "variants": ["focus-start-01-ja.wav", "focus-start-02-ja.wav"]
+    },
+    "focus.break_done": {
+      "variants": ["focus-break-done-01-ja.wav", "focus-break-done-02-ja.wav"]
+    },
+    "focus.pause": {
+      "variants": ["focus-pause-01-ja.wav", "focus-pause-02-ja.wav"]
+    },
+    "focus.resume": {
+      "variants": ["focus-resume-01-ja.wav", "focus-resume-02-ja.wav"]
+    },
+    "interaction.pet": {
+      "variants": ["interaction/pet-head-01-ja.wav", "interaction/pet-head-02-ja.wav", "interaction/pet-head-03-ja.wav"]
+    },
+    "interaction.poke": {
+      "variants": ["interaction/poke-cheek-01-ja.wav", "interaction/poke-cheek-02-ja.wav", "interaction/poke-cheek-03-ja.wav"]
+    },
+    "interaction.dance": {
+      "variants": ["interaction/dance-01-ja.wav", "interaction/dance-02-ja.wav", "interaction/dance-03-ja.wav"]
+    },
+    "interaction.feed": {
+      "variants": ["interaction/feed-01-ja.wav", "interaction/feed-02-ja.wav", "interaction/feed-03-ja.wav"]
+    },
+    "interaction.drink": {
+      "variants": ["interaction/drink-01-ja.wav", "interaction/drink-02-ja.wav", "interaction/drink-03-ja.wav"]
+    },
+    "interaction.focus_done": {
+      "variants": ["interaction/focus-done-01-ja.wav", "interaction/focus-done-02-ja.wav", "interaction/focus-done-03-ja.wav"]
+    },
+    "interaction.nod": {
+      "variants": ["interaction/nod-01-ja.wav", "interaction/nod-02-ja.wav"]
+    },
+    "interaction.shake": {
+      "variants": ["interaction/shake-01-ja.wav", "interaction/shake-02-ja.wav"]
+    },
+    "interaction.lift": {
+      "variants": ["interaction/lift-01-ja.wav", "interaction/lift-02-ja.wav"]
+    },
+    "companion.level_up": {
+      "variants": ["companion-level-up-01-ja.wav", "companion-level-up-02-ja.wav"]
+    },
+    "system.voice_on": {
+      "variants": ["voice-on-ja.wav"]
+    }
+  }
+}

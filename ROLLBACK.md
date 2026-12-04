@@ -1,5 +1,29 @@
 # 版本回退与本机备份
 
+## 2026-12-05 三期语音互动扩展
+
+- 正式部署前备份在 `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-voice-phase3-20261205-002440`。备份根目录保存原 `虹夏桌宠.exe`、整份 `_nijika_pet_runtime`、`虹夏审批提醒.exe`、`notifications.sqlite3` 及当期文档。`notifications.sqlite3` 是用 SQLite 备份接口从实际数据目录 `C:\Users\CY\.nijika-desktop-pet\notifications.sqlite3` 生成的一致性快照。
+- 本次替换正式目录的 `dist\虹夏桌宠.exe` 与 `dist\_nijika_pet_runtime\`。切换时旧运行时先同盘保存到备份根目录的 `_nijika_pet_runtime.phase2-20261205-002440`，再从 `dist` 移出，正式目录不保留废弃运行时。没有替换 `虹夏MCP-v2`、`虹夏审批提醒.exe`、`_nijika_hook_runtime`、快捷方式或 Agent 接入配置；`mcp_server.py` 与 `approval_hook.py` 本次未改。
+- 原桌宠 EXE 摘要为 `001087F26938F9AF0553A216DE111BB4243E86CFB97D45F906B0FD1078E671FE`；部署后的 EXE 摘要为 `AF5B8639CF498C259012D440D5C1EEC0FCE388783F466DAC5DA21EC48A0CD9A1`。部署后语音包为 25 个事件、58 个 WAV / 58 个变体。
+- 回退时先正常关闭当前桌宠与设置中心，不要结束 MCP 进程；将备份根目录的 `虹夏桌宠.exe` 和 `_nijika_pet_runtime` 覆盖回 `%LOCALAPPDATA%\NijikaDesktopPet\app\dist\`，再启动桌宠。旧版会忽略三期新增的 `interaction.nod`、`interaction.shake`、`interaction.lift`、`focus.pause`、`focus.resume`、`companion.level_up` 事件，并继续使用二期语音。
+- 只有确实需要恢复升级前消息时才使用 `notifications.sqlite3`。恢复前须退出所有会打开该库的桌宠和设置中心，并另存当前数据库。三期不改变数据库结构，日常回退程序时继续使用当前消息库。
+
+## 2026-12-05 二期固定语音扩展
+
+- 正式部署前备份在 `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-voice-phase2-20261205-000930`。`before\app\dist\` 保存原 `虹夏桌宠.exe` 和整份 `_nijika_pet_runtime`；`notifications-before.sqlite3` 是用 SQLite 备份接口从实际数据目录 `C:\Users\CY\.nijika-desktop-pet\notifications.sqlite3` 生成的一致性快照。
+- 本次替换正式目录的 `dist\虹夏桌宠.exe` 与 `dist\_nijika_pet_runtime\`，并用同一构建刷新了未改代码的 `虹夏审批提醒.exe` 与 `_nijika_hook_runtime\`；同时更新 `app\` 根目录的 CHANGELOG、REQUIREMENTS、TODO、INTERFACES 和本文件。没有替换 `虹夏MCP-v2`、快捷方式、Agent 接入配置或用户数据。
+- 原桌宠 EXE 摘要为 `E2BDB3F35810D4F4AD64C39ED075CB3BD1262BDE39A93F9D075AC89EF397A559`；部署后的 EXE 摘要为 `001087F26938F9AF0553A216DE111BB4243E86CFB97D45F906B0FD1078E671FE`。部署后语音包为 19 个事件、46 个 WAV / 46 个变体。
+- 回退时先正常关闭当前桌宠与设置中心，不要结束 MCP 进程；将备份中的 `before\app\dist\虹夏桌宠.exe` 和 `before\app\dist\_nijika_pet_runtime` 覆盖回 `%LOCALAPPDATA%\NijikaDesktopPet\app\dist\`，再启动桌宠。旧版会忽略新增的时段问候事件并回退到 `daily.greeting`。
+- 只有确实需要恢复升级前消息时才使用 `notifications-before.sqlite3`。恢复前须退出所有会打开该库的桌宠和设置中心，并另存当前数据库。若要重新验证“当天首次问候”，可先备份再删除 `C:\Users\CY\.nijika-desktop-pet\voice-state.json`。
+
+## 2026-12-04 固定日语语音通道
+
+- 正式部署前备份在 `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-voice-20261204-20261204-224445`。`before\app\dist\` 保存原 `虹夏桌宠.exe` 和整份 `_nijika_pet_runtime`；`notifications-before.sqlite3` 是替换前的一致性快照；`deployment.json` 记录文件数、摘要和部署目标。
+- 本次只替换正式目录的 `dist\虹夏桌宠.exe` 与 `dist\_nijika_pet_runtime\`。没有替换 `虹夏MCP-v2`、`虹夏审批提醒.exe`、快捷方式或客户端接入配置，也没有停止正在运行的 MCP 连接。
+- 原桌宠 EXE 摘要为 `AF8BB2FBDD1ACDF46A9C3922B5508E6F08F058B89C96B17C0D4C4E0FB8E93821`；部署后的 EXE 摘要为 `E2BDB3F35810D4F4AD64C39ED075CB3BD1262BDE39A93F9D075AC89EF397A559`。
+- 回退时先正常关闭当前桌宠与设置中心，不要结束 MCP 进程；将备份中的 `before\app\dist\虹夏桌宠.exe` 和 `before\app\dist\_nijika_pet_runtime` 覆盖回 `%LOCALAPPDATA%\NijikaDesktopPet\app\dist\`，再启动桌宠。保留当前通知库、语音状态、快捷方式和 Agent 接入。
+- 只有在确实需要恢复升级前设置时才使用 `notifications-before.sqlite3`。恢复前须先退出所有会打开该库的桌宠和设置中心，并另存当前数据库，避免覆盖升级后产生的消息。
+
 ## 2026-11-21 Codex 审批气泡过滤
 
 - `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-approval-event-scope-20261121-212756` 保存 `before.exe` 和部署校验清单。确认审批程序未运行后，可按清单把该副本恢复到正式安装目录的 `dist\虹夏审批提醒.exe`。

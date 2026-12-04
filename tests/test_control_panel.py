@@ -77,10 +77,24 @@ class ControlStoreTests(unittest.TestCase):
         self.assertEqual(second["width"], 380)
         self.assertFalse(second["chat_enabled"])
         self.assertGreater(second["revision"], first["revision"])
-        for patch in ({"width": True}, {"width": 999}, {"chat_enabled": "false"}, {"secret": "YOUR_API_KEY_HERE"}):
+        for patch in ({"width": True}, {"width": 999}, {"chat_enabled": "false"},
+                      {"voice_enabled": "false"}, {"secret": "YOUR_API_KEY_HERE"}):
             with self.assertRaises(ValueError):
                 self.store.update_settings(patch)
         self.assertEqual(self.store.settings(), second)
+
+    def test_voice_preference_and_preview_request_are_local_and_validated(self):
+        saved = self.store.update_settings({"voice_enabled": False})
+        self.assertFalse(saved["voice_enabled"])
+        with self.assertRaises(ValueError):
+            self.store.request_voice_preview("../outside")
+        request = self.store.request_voice_preview("daily.greeting")
+        preview = json.loads((self.store.root / "voice-preview.json").read_text(encoding="utf-8"))
+        self.assertEqual(preview, request)
+        self.assertEqual(preview["event"], "daily.greeting")
+        self.assertRegex(preview["id"], r"^[a-f0-9]{32}$")
+        noon = self.store.request_voice_preview("daily.greeting.noon")
+        self.assertEqual(noon["event"], "daily.greeting.noon")
 
     def test_static_skin_and_expression_pack_switch_with_default_recovery(self):
         png = transparent_png()
@@ -432,6 +446,25 @@ class LocalAPITests(unittest.TestCase):
         with urlopen(self.server.origin + "/form-state.js", timeout=3) as response:
             self.assertEqual(response.headers.get_content_type(), "text/javascript")
             self.assertEqual(response.read(), (ROOT / "control-ui/form-state.js").read_bytes())
+        with urlopen(self.server.origin + "/voice-ui.js", timeout=3) as response:
+            self.assertEqual(response.headers.get_content_type(), "text/javascript")
+            self.assertEqual(response.read(), (ROOT / "control-ui/voice-ui.js").read_bytes())
+
+    def test_voice_preview_requires_a_live_pet_and_writes_only_an_event_request(self):
+        with self.assertRaises(HTTPError) as offline:
+            self.call("/api/voice/preview", {"event": "daily.greeting"})
+        self.assertEqual(offline.exception.code, 400)
+        (self.app.store.root / "renderer-status.json").write_text(json.dumps({
+            "heartbeat_at": time.time(), "window_visible": True,
+            "supports_control": True, "applied_revision": 0,
+        }), encoding="utf-8")
+        result = self.call("/api/voice/preview", {"event": "daily.greeting"})
+        self.assertEqual(result["status"], "queued")
+        preview = json.loads((self.app.store.root / "voice-preview.json").read_text(encoding="utf-8"))
+        self.assertEqual(preview["event"], "daily.greeting")
+        with self.assertRaises(HTTPError) as invalid:
+            self.call("/api/voice/preview", {"event": "task.choice"})
+        self.assertEqual(invalid.exception.code, 400)
 
     def test_same_pending_test_reused_click_readback_is_not_external_agent_verification(self):
         library = self.app.setup.home / ".config/magpie/library.json"

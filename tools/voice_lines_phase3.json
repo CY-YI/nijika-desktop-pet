@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "lines": [
+    {
+      "event": "interaction.nod",
+      "file": "interaction/nod-01-ja.wav",
+      "text": "うんうん、ちゃんと聞いてるよ。それで、それで？"
+    },
+    {
+      "event": "interaction.nod",
+      "file": "interaction/nod-02-ja.wav",
+      "text": "はい、了解！その調子でいこうね。"
+    },
+    {
+      "event": "interaction.shake",
+      "file": "interaction/shake-01-ja.wav",
+      "text": "ちがうよー、頭を振ったら、ちょっと目が回っちゃった。"
+    },
+    {
+      "event": "interaction.shake",
+      "file": "interaction/shake-02-ja.wav",
+      "text": "ふふ、だめだめ。そういうときは、一回深呼吸だよ。"
+    },
+    {
+      "event": "interaction.lift",
+      "file": "interaction/lift-01-ja.wav",
+      "text": "わわっ、持ち上げないでよ。落としたら怒るからね？"
+    },
+    {
+      "event": "interaction.lift",
+      "file": "interaction/lift-02-ja.wav",
+      "text": "うーん、高いところはちょっと苦手。おろして、おろして。"
+    },
+    {
+      "event": "focus.pause",
+      "file": "focus-pause-01-ja.wav",
+      "text": "ちょっと休憩だね。肩の力を抜いて、また後で続きをやろう。"
+    },
+    {
+      "event": "focus.pause",
+      "file": "focus-pause-02-ja.wav",
+      "text": "一時停止、了解。飲み物でも持ってきて、ひと息つこう。"
+    },
+    {
+      "event": "focus.resume",
+      "file": "focus-resume-01-ja.wav",
+      "text": "おかえり！じゃあ、続きからいこうか。"
+    },
+    {
+      "event": "focus.resume",
+      "file": "focus-resume-02-ja.wav",
+      "text": "再スタート！集中モード、もう一回入るよ。"
+    },
+    {
+      "event": "companion.level_up",
+      "file": "companion-level-up-01-ja.wav",
+      "text": "ねえ、なんか私たち、前より仲良くなった気がしない？これからもよろしくね。"
+    },
+    {
+      "event": "companion.level_up",
+      "file": "companion-level-up-02-ja.wav",
+      "text": "きみと過ごす時間、けっこう好きだなあ。次の目標も、一緒に頑張ろう。"
+    }
+  ]
+}

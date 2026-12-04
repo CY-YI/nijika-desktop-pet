@@ -35,3 +35,17 @@ dependencies or referenced external works.
 `distribution/support.png` is an author-provided public payment image. It is
 included by explicit author choice, but the MIT code license does not grant
 reuse rights for the image or its payment identifier.
+
+## Voice samples
+
+The fixed Japanese WAV files under `assets/voice/nijika/gpt-sovits/` were
+generated locally with the community GPT-SoVITS v2ProPlus model
+`nijika-v1-1` published by `lpkpaco`. The model card marks the model as
+CC BY-NC-SA 4.0 and states that it was fine-tuned on the character's anime
+voice. The generated samples are kept locally for the user's private desktop
+companion use and are intentionally excluded from the public repository. Only
+the manifest, lyric tables and documentation are published. The audio is not
+covered by the repository's MIT license; do not redistribute it through
+GitHub Releases, attachments, mirrors or commercial packages.
+
+Source: <https://github.com/lpkpaco/Bocchi-The-Rock-GPT-SoVITS-Models>

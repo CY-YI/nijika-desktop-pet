@@ -24,6 +24,7 @@ from companion_store import CompanionStore
 from interaction_store import InteractionStore
 from interaction_motion import ACTIONS as INTERACTION_ACTIONS, hit_region, motion_at
 from inline_reply import EDIT_RGB, InlineReply, copy_reply_reference
+from voice import VoiceChannel, bundled_voice_directory, is_completion_notice, notice_voice_event
 
 
 EXPRESSIONS = (
@@ -450,6 +451,7 @@ class BubbleNotice:
     reply_error: str = ""
     reply_delivery: str = ""
     reply_reference: str = ""
+    voice_event: str = ""
 
 
 def bubble_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -494,6 +496,24 @@ def fit_bubble_text(text: str, font: ImageFont.FreeTypeFont, width: int) -> str:
     while text and probe.textlength(text + "…", font=font) > width:
         text = text[:-1]
     return text + "…"
+
+
+def bubble_voice_rect(width: int) -> tuple[int, int, int, int]:
+    return width - 88, 12, width - 56, 44
+
+
+def draw_voice_icon(draw: ImageDraw.ImageDraw, rect: tuple[int, int, int, int]) -> None:
+    """Draw a beamed music note without depending on a system glyph font."""
+    left, top, _right, _bottom = rect
+    ink = (145, 94, 50, 255)
+    draw.ellipse((left + 7, top + 20, left + 14, top + 27), fill=ink)
+    draw.ellipse((left + 18, top + 17, left + 25, top + 24), fill=ink)
+    draw.line((left + 13, top + 22, left + 13, top + 9), fill=ink, width=2)
+    draw.line((left + 24, top + 19, left + 24, top + 7), fill=ink, width=2)
+    draw.polygon((
+        (left + 13, top + 9), (left + 16, top + 9), (left + 26, top + 7),
+        (left + 26, top + 11), (left + 16, top + 13),
+    ), fill=ink)
 
 
 def render_bubble(notice: BubbleNotice, width: int = 430, *, compact: bool = False):
@@ -558,12 +578,18 @@ def render_bubble(notice: BubbleNotice, width: int = 430, *, compact: bool = Fal
         fill=fill, outline=outline,
     )
     draw.line((pointer_x - 13, card_bottom - 2, pointer_x + 14, card_bottom - 2), fill=fill, width=5)
-    draw.text((27, 22), fit_bubble_text(notice.source or notice.title, title_font, width - 95),
+    draw.text((27, 22), fit_bubble_text(notice.source or notice.title, title_font,
+                                        width - (128 if notice.voice_event else 95)),
               font=title_font, fill=(149, 80, 65, 255))
     if notice.source:
         draw.text((27, 57), fit_bubble_text(notice.title, small_font, width - 58),
                   font=small_font, fill=(123, 108, 98, 255))
     draw.text((width - 40, 17), "×", font=title_font, fill=(130, 117, 110, 255))
+    if notice.voice_event:
+        rect = bubble_voice_rect(width)
+        draw.rounded_rectangle(rect, radius=15, fill=(255, 242, 206, 255),
+                               outline=(211, 171, 98, 255), width=1)
+        draw_voice_icon(draw, rect)
     for index, line in enumerate(lines):
         draw.text((27, text_y + index * line_height), line, font=body_font, fill=(65, 56, 55, 255))
     if input_box:
@@ -576,9 +602,12 @@ def render_bubble(notice: BubbleNotice, width: int = 430, *, compact: bool = Fal
                   else "可留言 · 授权仍在原客户端" if notice.kind == "approval" and notice.accepts_text
                   else "审批提醒 · 气泡点击不会授权命令" if notice.kind == "approval"
                   else "选择一项，或输入自己的回答" if separate_reply
+                  else "点音符重听 · 可输入文字或点按钮确认收到" if (
+                      notice.voice_event and notice.accepts_text and notice.actions)
                   else "可输入文字回复，也可确认已读" if notice.accepts_text and notice.actions
                   else "点击下方按钮，输入文字回复" if notice.accepts_text
                   else "点击选项后，Agent 会按你的决定继续" if notice.request_id and described
+                  else "点音符重听 · 点按钮确认收到" if notice.voice_event
                   else "完成提醒 · 点击仅确认收到" if notice.request_id
                   else "本地演示 · 未连接 Agent")
         draw.text((27, footer_y), fit_bubble_text(footer, small_font, width - 54), font=small_font,
@@ -631,9 +660,10 @@ def render_bubble(notice: BubbleNotice, width: int = 430, *, compact: bool = Fal
 class BubbleOverlay:
     CLASS_NAME = "NijikaDesktopPetBubbleWindow"
 
-    def __init__(self, on_action, on_close):
+    def __init__(self, on_action, on_close, on_voice=None):
         self.on_action = on_action
         self.on_close = on_close
+        self.on_voice = on_voice
         self.hwnd: int | None = None
         self.owner: int | None = None
         self.notice: BubbleNotice | None = None
@@ -641,6 +671,7 @@ class BubbleOverlay:
         self.width = self.height = 0
         self.action_rects: list[tuple[int, int, int, int]] = []
         self.close_rect = (0, 0, 0, 0)
+        self.voice_rect = (0, 0, 0, 0)
         self.anchor = (0, 0, 0, 0)
         self.memory_dc = self.bitmap = self.old_bitmap = None
         self.bits = ctypes.c_void_p()
@@ -764,6 +795,7 @@ class BubbleOverlay:
             image, self.action_rects, self.close_rect, edit_rect = render_bubble(notice, compact=True)
         self._load_surface(image)
         self.notice = notice
+        self.voice_rect = bubble_voice_rect(self.width) if notice.voice_event else (0, 0, 0, 0)
         self.expires_at = time.monotonic() + notice.duration if notice.duration is not None else None
         self.anchor = anchor
         x, y = self._position()
@@ -823,6 +855,7 @@ class BubbleOverlay:
     def hide(self) -> None:
         self._stash_reply()
         self.notice = None
+        self.voice_rect = (0, 0, 0, 0)
         self.expires_at = None
         if self.hwnd:
             user32.ShowWindow(self.hwnd, 0)
@@ -860,6 +893,12 @@ class BubbleOverlay:
                 self.hide()
                 if notice:
                     self.on_close(notice)
+                return 0
+            left, top, right, bottom = self.voice_rect
+            if left <= x <= right and top <= y <= bottom and self.on_voice:
+                notice = self.notice
+                if notice:
+                    self.on_voice(notice)
                 return 0
             for index, (left, top, right, bottom) in enumerate(self.action_rects):
                 if left <= x <= right and top <= y <= bottom:
@@ -908,6 +947,16 @@ REMINDER_LINES = {
 }
 FOCUS_DONE_LINES = ("专注完成啦", "这一轮做得很棒，休息几分钟吧。")
 BREAK_DONE_LINES = ("休息结束", "准备好了的话，我们再开始下一轮。")
+INTERACTION_VOICE_EVENTS = {
+    "pet": "interaction.pet",
+    "poke": "interaction.poke",
+    "nod": "interaction.nod",
+    "shake": "interaction.shake",
+    "dance": "interaction.dance",
+    "lift": "interaction.lift",
+    "feed": "interaction.feed",
+    "drink": "interaction.drink",
+}
 
 class PetWindow:
     def __init__(self, open_settings: Callable[[], None], width: int | None = None, demo_seconds: int = 0):
@@ -930,7 +979,13 @@ class PetWindow:
         self.width = width or preferences["width"]
         self.height = self.width * 3 // 2
         self.sprites = SpriteSet(self.width, self.height, self.sprite_directory)
-        self.bubble = BubbleOverlay(self._bubble_action, self._bubble_close)
+        self.bubble = BubbleOverlay(self._bubble_action, self._bubble_close, self._bubble_voice)
+        self.voice_channel: VoiceChannel | None = VoiceChannel(
+            bundled_voice_directory(), logger=log_notice_event)
+        self.voice_enabled = preferences.get("voice_enabled", True)
+        self.announced_voice_ids: set[str] = set()
+        self.next_voice_preview_poll = 0.0
+        self.voice_preview_id = ""
         try:
             self.notifications: NotificationStore | None = NotificationStore()
             self.notifications.prune()
@@ -951,11 +1006,18 @@ class PetWindow:
         self.last_reply_reference = ""
         self.chat_enabled = preferences["chat_enabled"]
         self.next_chat = time.monotonic() + random.uniform(7.0, 11.0)
+        voice_root = (self.controls.root if self.controls else
+                      self.notifications.path.parent if self.notifications else None)
+        self.voice_state_path = voice_root / "voice-state.json" if voice_root else None
+        self.voice_preview_id = self._current_voice_preview_id()
+        self.daily_greeting_pending = self._daily_greeting_pending()
 
+        self.last_affection_stage: int | None = None
         try:
             self.companion: CompanionStore | None = CompanionStore()
             self.companion.prune_notes()
             greeting = self.companion.affection()
+            self.last_affection_stage = greeting["stage"]["index"]
             log_notice_event("companion_ready", f"days={greeting['days']} stage={greeting['stage']['name']}")
         except (OSError, sqlite3.Error) as error:
             self.companion = None
@@ -1012,6 +1074,129 @@ class PetWindow:
 
     def _bubble_anchor(self) -> tuple[int, int, int, int]:
         return self.x, self.y, self.width, self.height
+
+    def _current_voice_preview_id(self) -> str:
+        if self.voice_state_path is None:
+            return ""
+        try:
+            document = json.loads((self.voice_state_path.parent / "voice-preview.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return ""
+        except (OSError, ValueError, TypeError):
+            return ""
+        request_id = document.get("id") if isinstance(document, dict) else None
+        return request_id if isinstance(request_id, str) else ""
+
+    def _daily_greeting_pending(self) -> bool:
+        if self.voice_state_path is None:
+            return False
+        today = time.strftime("%Y-%m-%d")
+        try:
+            document = json.loads(self.voice_state_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return True
+        except (OSError, ValueError, TypeError) as error:
+            log_notice_event("voice_state_failed", repr(error))
+            return False
+        return not isinstance(document, dict) or document.get("last_greeting") != today
+
+    def _mark_daily_greeting(self) -> None:
+        self.daily_greeting_pending = False
+        if self.voice_state_path is None:
+            return
+        payload = {"last_greeting": time.strftime("%Y-%m-%d")}
+        temporary = self.voice_state_path.with_name(".voice-state.tmp")
+        try:
+            temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            temporary.replace(self.voice_state_path)
+        except OSError as error:
+            log_notice_event("voice_state_save_failed", repr(error))
+
+    def _play_voice(self, event: str | None, *, force: bool = False) -> bool:
+        channel = getattr(self, "voice_channel", None)
+        if not event or channel is None:
+            return False
+        if not force and not getattr(self, "voice_enabled", False):
+            return False
+        return channel.play(event)
+
+    def _stop_voice(self) -> None:
+        channel = getattr(self, "voice_channel", None)
+        if channel is not None:
+            channel.stop()
+
+    def _claim_voice_once(self, request_id: str, event: str) -> bool:
+        if not request_id:
+            return False
+        if self.notifications is not None:
+            try:
+                return self.notifications.claim_voice_event(request_id, event)
+            except sqlite3.Error as error:
+                log_notice_event("voice_claim_failed", repr(error))
+        announced = getattr(self, "announced_voice_ids", None)
+        if announced is None:
+            self.announced_voice_ids = announced = set()
+        if request_id in announced:
+            return False
+        if len(announced) >= 128:
+            announced.pop()
+        announced.add(request_id)
+        return True
+
+    def _announce_voice(self, request_id: str, event: str | None) -> None:
+        if not event or not self._claim_voice_once(request_id, event):
+            return
+        if getattr(self, "voice_enabled", False):
+            self._play_voice(event)
+
+    def _greeting_event(self, hour: int | None = None) -> str:
+        hour = time.localtime().tm_hour if hour is None else hour
+        if 5 <= hour < 11:
+            event = "daily.greeting.morning"
+        elif 11 <= hour < 17:
+            event = "daily.greeting.noon"
+        elif 17 <= hour < 23:
+            event = "daily.greeting.evening"
+        else:
+            event = "daily.greeting.night"
+        channel = getattr(self, "voice_channel", None)
+        if channel is not None and not channel.has_event(event):
+            return "daily.greeting"
+        return event
+
+    def _maybe_daily_greeting(self) -> None:
+        if not getattr(self, "daily_greeting_pending", False):
+            return
+        if not getattr(self, "voice_enabled", False):
+            self._mark_daily_greeting()
+            return
+        if getattr(self, "active_notice_id", None) or getattr(getattr(self, "bubble", None), "notice", None) is not None:
+            return
+        self._mark_daily_greeting()
+        self._play_voice(self._greeting_event())
+
+    def _poll_voice_preview(self, now: float) -> None:
+        state_path = getattr(self, "voice_state_path", None)
+        if state_path is None or now < getattr(self, "next_voice_preview_poll", 0.0):
+            return
+        self.next_voice_preview_poll = now + 1.0
+        try:
+            document = json.loads((state_path.parent / "voice-preview.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, TypeError) as error:
+            log_notice_event("voice_preview_failed", repr(error))
+            return
+        if not isinstance(document, dict):
+            return
+        request_id = document.get("id")
+        if (not isinstance(request_id, str) or not request_id
+                or request_id == getattr(self, "voice_preview_id", "")):
+            return
+        self.voice_preview_id = request_id
+        event = document.get("event")
+        if isinstance(event, str):
+            self._play_voice(event, force=True)
 
     def say(self, phrase: str | None = None) -> None:
         if not self.hwnd:
@@ -1081,7 +1266,10 @@ class PetWindow:
                 and self.bubble.ensure_display(self._bubble_anchor())):
             return
         self.active_notice_id = pending.id
+        if pending.kind in ("agent", "approval"):
+            self._stop_voice()
         self.stop_interaction()
+        completion = is_completion_notice(pending.kind, pending.choices)
         try:
             source = notification_source(pending.agent, pending.software)
             self.bubble.show(
@@ -1092,6 +1280,7 @@ class PetWindow:
                              kind=pending.kind, duration=None,
                              request_id=pending.id, source=source.heading, accepts_text=pending.accepts_text,
                              reply_delivery=pending.reply_delivery,
+                             voice_event="task.complete" if completion else "",
                              composing=pending.accepts_text and (not pending.choices or pending.id in self.bubble.reply_drafts)),
                 self._bubble_anchor(),
             )
@@ -1105,6 +1294,8 @@ class PetWindow:
                              f"id={pending.id} visible={bool(user32.IsWindowVisible(self.bubble.hwnd))}")
             self.last_notice_show_log_at = now
             self.last_logged_notice_id = pending.id
+        self._announce_voice(pending.id, notice_voice_event(
+            pending.kind, pending.choices, pending.choice_descriptions, pending.accepts_text))
         self.set_state("curious")
 
     def poll_notifications_safely(self) -> None:
@@ -1121,6 +1312,13 @@ class PetWindow:
             if now - self.last_notice_error_at > 30:
                 log_notice_event("notice_poll_failed", repr(error))
                 self.last_notice_error_at = now
+        try:
+            self._poll_voice_preview(now)
+            self._maybe_daily_greeting()
+        except Exception as error:
+            if now - self.last_notice_error_at > 30:
+                log_notice_event("voice_poll_failed", repr(error))
+                self.last_notice_error_at = now
         finally:
             self._write_notification_health(now)
 
@@ -1131,6 +1329,11 @@ class PetWindow:
             return
         self.next_settings_poll = now + 1.0
         preferences = self.controls.settings()
+        voice_enabled = bool(preferences.get("voice_enabled", True))
+        if voice_enabled != self.voice_enabled:
+            self.voice_enabled = voice_enabled
+            if not voice_enabled:
+                self._stop_voice()
         if preferences["revision"] == self.settings_revision:
             return
         try:
@@ -1162,9 +1365,14 @@ class PetWindow:
             return
         self.badge_cache = self._focus_badge(timer)
         busy = self.bubble.notice is not None or self.active_notice_id is not None
+        self._maybe_affection_level_up(busy)
         if event and not busy:
             title, text = FOCUS_DONE_LINES if event == "focus_done" else BREAK_DONE_LINES
             self.bubble.show(BubbleNotice(f"虹夏 · {title}", text, duration=9.0), self._bubble_anchor())
+            if event == "focus_done":
+                self._play_voice("interaction.focus_done")
+            elif event == "break_done":
+                self._play_voice("focus.break_done")
             self.set_state("excited" if event == "focus_done" else "happy")
             return
         if timer["status"] == "running" or busy:
@@ -1178,7 +1386,27 @@ class PetWindow:
         if kind:
             title, text = REMINDER_LINES[kind]
             self.bubble.show(BubbleNotice(f"虹夏 · {title}", text, duration=9.0), self._bubble_anchor())
+            self._play_voice("daily.water" if kind == "water" else "daily.break")
             self.set_state("worried")
+
+    def _maybe_affection_level_up(self, busy: bool) -> None:
+        if self.companion is None:
+            return
+        try:
+            index = int(self.companion.affection()["stage"]["index"])
+        except (OSError, sqlite3.Error, AttributeError, KeyError, TypeError, ValueError):
+            return
+        previous = getattr(self, "last_affection_stage", None)
+        if previous is None:
+            self.last_affection_stage = index
+            return
+        if index <= previous:
+            self.last_affection_stage = index
+            return
+        if busy:
+            return
+        self.last_affection_stage = index
+        self._play_voice("companion.level_up")
 
     def _poll_interaction(self, now: float) -> None:
         """Apply saved care actions to the desktop renderer once per revision."""
@@ -1257,10 +1485,13 @@ class PetWindow:
                 self._bubble_anchor(),
             )
             self.start_bounce(1)
+            self._play_voice("focus.start")
         elif action == "pause":
             self.say("好，先休息一下。")
+            self._play_voice("focus.pause")
         else:
             self.say("继续加油，我们接着来！")
+            self._play_voice("focus.resume")
 
     def reset_focus(self) -> None:
         if self.companion is None:
@@ -1302,6 +1533,7 @@ class PetWindow:
             pass
 
     def _bubble_close(self, notice: BubbleNotice) -> None:
+        self._stop_voice()
         if not notice.request_id or self.notifications is None:
             return
         try:
@@ -1312,6 +1544,11 @@ class PetWindow:
             self.bubble.reply_drafts.pop(notice.request_id, None)
         self.active_notice_id = None
         self.next_notice_poll = 0.0
+
+    def _bubble_voice(self, notice: BubbleNotice) -> None:
+        if notice.voice_event:
+            self._play_voice(notice.voice_event, force=True)
+            self.set_state("happy")
 
     def _bubble_action(self, notice: BubbleNotice, index: int) -> None:
         if notice.kind == "reply_receipt" and notice.reply_reference and index == 0:
@@ -1455,6 +1692,7 @@ class PetWindow:
         self.interaction_duration = INTERACTION_ACTIONS[action][1]
         self.bounce_started = 0.0
         self.next_health_write = 0.0
+        self._play_voice(INTERACTION_VOICE_EVENTS.get(action))
         self.tick()
 
     def stop_interaction(self) -> None:
@@ -1617,6 +1855,7 @@ class PetWindow:
                 (501, "让虹夏说句话"), (502, "演示：完成提醒"),
                 (503, "演示：请求选择"), (505, "演示：文字回复"),
                 (504, "日常闲聊：开启" if self.chat_enabled else "日常闲聊：关闭"),
+                (507, "语音：开启" if self.voice_enabled else "语音：关闭"),
                 (801, "互动：摇头"), (802, "互动：坐姿小舞"), (803, "互动：提起晃晃"),
                 (804, "停止当前动作"),
                 (301, "退出桌宠"),
@@ -1631,6 +1870,7 @@ class PetWindow:
                     or (command == 402 and self.motion_mode == "gentle")
                     or (command == 403 and self.motion_mode == "off")
                     or (command == 504 and self.chat_enabled)
+                    or (command == 507 and self.voice_enabled)
                 )
                 user32.AppendMenuW(menu, MF_STRING | (MF_CHECKED if checked else 0), command, title)
             x, y = self._cursor()
@@ -1673,6 +1913,13 @@ class PetWindow:
             self.next_chat = time.monotonic() + random.uniform(110.0, 180.0)
             if not self.chat_enabled and self.bubble.notice and self.bubble.notice.kind == "chat":
                 self.bubble.hide()
+        elif command == 507:
+            self.voice_enabled = not self.voice_enabled
+            self.save_control_preferences({"voice_enabled": self.voice_enabled})
+            if self.voice_enabled:
+                self._play_voice("system.voice_on")
+            else:
+                self._stop_voice()
         elif command in (801, 802, 803):
             self.start_interaction(("shake", "dance", "lift")[command - 801])
         elif command == 804:
@@ -1777,6 +2024,7 @@ class PetWindow:
             if self.high_res_timer:
                 winmm.timeEndPeriod(1)
                 self.high_res_timer = False
+            self._stop_voice()
             self.bubble.close()
             self.sprites.close()
             user32.PostQuitMessage(0)

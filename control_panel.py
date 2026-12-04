@@ -158,6 +158,16 @@ class ControlApplication:
             return self.notice(notice.id)
         if route == "/api/settings":
             return self.store.update_settings(data)
+        if route == "/api/voice/preview":
+            if set(data) - {"event"}:
+                raise ValueError("试听请求包含不支持的字段。")
+            event = data.get("event", "daily.greeting")
+            if not isinstance(event, str):
+                raise ValueError("试听语音名称无效。")
+            if not self.renderer()["online"]:
+                raise ValueError("请先启动虹夏桌宠，再试听语音。")
+            request = self.store.request_voice_preview(event)
+            return {"status": "queued", **request}
         if route == "/api/skins/remove":
             return self.store.remove_skin(data.get("id", ""))
         if route == "/api/notices/demo-text":
@@ -296,7 +306,7 @@ class ControlHandler(BaseHTTPRequestHandler):
                 self.send_json(self.server.app.notice(route.rsplit("/", 1)[1]))
             elif route.startswith("/api/agents/export/"):
                 raise ValueError("虹夏通过 MAGPIE 统一分发，请打开接入步骤。")
-            elif route in ("/", "/app.js", "/form-state.js", "/interaction.js", "/styles.css"):
+            elif route in ("/", "/app.js", "/form-state.js", "/interaction.js", "/voice-ui.js", "/styles.css"):
                 filename = "index.html" if route == "/" else route[1:]
                 data = (resource_root() / "control-ui" / filename).read_bytes()
                 if filename == "index.html":
