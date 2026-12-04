@@ -6,8 +6,8 @@
 - [x] `dist-release/` 只保留最近一个 `github-release-v0.1.10` 参考，其余旧安装包和试用包移出。
 - [x] 挑战杯通知、PPT 构建目录、旧文档预览 ZIP 和已取消的 Kalie 试音样例移到仓库外的本机归档目录 `_workspace-archive\提示功能作用的桌宠-20261205`。
 - [x] 新增 [文档索引与维护规则](docs/README.md)；语音 WAV/MP3 改为本地专用，公开仓库只提交清单、台词和说明。
-- [ ] 提交当前源码、语音接入、测试和文档改动，并推送到 `origin`。
-- [ ] 核对 GitHub 远端不包含 WAV/MP3、SQLite、`.venv`、构建产物和回退备份。
+- [x] 提交当前源码、语音接入、测试和文档改动：功能分支 `f9af899` 已推送，公开 `main` 干净快照已同步。
+- [x] 核对 GitHub `main` 远端树：226 个条目，WAV/MP3、SQLite、`.venv`、`build`、`dist*`、`backups`、`diagnostics` 均为 0；语音清单、`voice.py` 和文档索引存在。
 
 ## 2026-12-04 N41 日语语音初步分类
 
