@@ -470,10 +470,16 @@ async function refresh(force=false) {
     const nextState = await api("/api/state");
     if (sequence !== refreshSequence) return;
     state = nextState;
-    const online = state.renderer.online;
-    const pill = $("#renderer-pill"); pill.classList.toggle("online",online);
-    pill.replaceChildren(node("i"),document.createTextNode(online ? "虹夏在桌面陪伴" : "桌宠尚未启动"));
-    $("#start-pet").hidden = online; $("#pet-status").textContent = online ? "陪伴中" : "未启动";
+    const online = Boolean(state.renderer.online);
+    const visible = online && Boolean(state.renderer.window_visible);
+    const pill = $("#renderer-pill"); pill.classList.toggle("online",visible);
+    pill.replaceChildren(node("i"),document.createTextNode(
+      visible ? "虹夏在桌面陪伴" : online ? "桌宠窗口被隐藏" : "桌宠尚未启动"));
+    $("#start-pet").hidden = visible;
+    $("#start-pet").textContent = online ? "重新显示" : "启动虹夏";
+    $("#pet-status").textContent = visible ? "陪伴中" : online ? "窗口隐藏" : "未启动";
+    $("#pet-status-detail").textContent = visible ? "桌面上的虹夏"
+      : online ? "仍在运行，点右上角恢复窗口" : "启动后会自动陪伴";
     const nextAgents = JSON.stringify(state.agents);
     if (force || nextAgents !== agentsSignature) {agentsSignature = nextAgents; renderAgents();}
     const nextSkins = JSON.stringify([state.skins,state.settings.skin,state.settings.motion]);
@@ -682,7 +688,9 @@ $("#support-file").addEventListener("change",event => {
   },$("#upload-support")).finally(() => event.target.value = "");
 });
 $("#start-pet").addEventListener("click",event => guarded(async () => {
-  const result = await api("/api/pet/start",{}); toast(result.message); await refresh();
+  const result = await api("/api/pet/start",{}); toast(result.message);
+  if (result.restored) await new Promise(resolve => setTimeout(resolve, 600));
+  await refresh();
 },event.currentTarget));
 
 $("#focus-primary").addEventListener("click",event => guarded(async () => {

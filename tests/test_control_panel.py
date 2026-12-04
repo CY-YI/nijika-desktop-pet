@@ -466,6 +466,34 @@ class LocalAPITests(unittest.TestCase):
             self.call("/api/voice/preview", {"event": "task.choice"})
         self.assertEqual(invalid.exception.code, 400)
 
+    def test_start_restores_a_hidden_pet_without_spawning_another_process(self):
+        status = self.app.store.root / "renderer-status.json"
+        status.write_text(json.dumps({
+            "heartbeat_at": time.time(), "window_visible": False,
+        }), encoding="utf-8")
+        with patch("control_panel.show_pet_window", return_value=True) as restore, \
+                patch("control_panel.subprocess.Popen") as spawn:
+            result = self.call("/api/pet/start", {})
+        self.assertFalse(result["started"])
+        self.assertTrue(result["restored"])
+        self.assertIn("回到桌面", result["message"])
+        restore.assert_called_once_with()
+        spawn.assert_not_called()
+
+    def test_start_does_not_duplicate_an_already_visible_pet(self):
+        status = self.app.store.root / "renderer-status.json"
+        status.write_text(json.dumps({
+            "heartbeat_at": time.time(), "window_visible": True,
+        }), encoding="utf-8")
+        with patch("control_panel.show_pet_window") as restore, \
+                patch("control_panel.subprocess.Popen") as spawn:
+            result = self.call("/api/pet/start", {})
+        self.assertFalse(result["started"])
+        self.assertFalse(result["restored"])
+        self.assertIn("已经在桌面运行", result["message"])
+        restore.assert_not_called()
+        spawn.assert_not_called()
+
     def test_same_pending_test_reused_click_readback_is_not_external_agent_verification(self):
         library = self.app.setup.home / ".config/magpie/library.json"
         library.parent.mkdir(parents=True)
