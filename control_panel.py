@@ -31,7 +31,51 @@ from agent_activity import AgentActivity
 
 
 WINDOW_TITLE = "虹夏桌宠 · 设置中心"
+PET_WINDOW_CLASS = "NijikaDesktopPetWindow"
+SW_SHOWNOACTIVATE = 4
+SW_RESTORE = 9
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
+SWP_SHOWWINDOW = 0x0040
 _preview_lock = threading.Lock()
+
+
+def show_pet_window() -> bool:
+    """Show the already-running pet window instead of spawning a second one."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsIconic.restype = wintypes.BOOL
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [
+        wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, wintypes.UINT,
+    ]
+    user32.SetWindowPos.restype = wintypes.BOOL
+
+    hwnd = user32.FindWindowW(PET_WINDOW_CLASS, None)
+    if not hwnd:
+        return False
+    if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        else:
+            user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+        user32.SetWindowPos(
+            hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        )
+    return bool(user32.IsWindowVisible(hwnd))
 
 
 @lru_cache(maxsize=4)
@@ -205,14 +249,23 @@ class ControlApplication:
                 return {"removed": True}
             raise ValueError("不支持的便签操作。")
         if route == "/api/pet/start":
-            if self.renderer()["online"]:
-                return {"started": False, "message": "虹夏已经在桌面运行。"}
+            renderer = self.renderer()
+            if renderer["online"]:
+                if renderer["window_visible"]:
+                    return {"started": False, "restored": False,
+                            "message": "虹夏已经在桌面运行。"}
+                if show_pet_window():
+                    return {"started": False, "restored": True,
+                            "message": "已让虹夏回到桌面。"}
+                return {"started": False, "restored": False,
+                        "message": "虹夏仍在运行，但窗口恢复失败；请结束桌宠后重新启动。"}
             executable = Path(sys.executable) if getattr(sys, "frozen", False) else self.root / "dist" / "虹夏桌宠.exe"
             if not executable.is_file():
                 raise ValueError("找不到桌宠 EXE，请先构建或安装完整程序。")
             subprocess.Popen([str(executable)], cwd=Path(executable).parent,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            return {"started": True, "message": "已启动，正在等待桌宠心跳。"}
+            return {"started": True, "restored": False,
+                    "message": "已启动，正在等待桌宠心跳。"}
         raise ValueError("不支持的操作。")
 
 

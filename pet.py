@@ -178,6 +178,8 @@ user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.ShowWindow.restype = wintypes.BOOL
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.IsWindowVisible.restype = wintypes.BOOL
+user32.IsIconic.argtypes = [wintypes.HWND]
+user32.IsIconic.restype = wintypes.BOOL
 user32.IsWindow.argtypes = [wintypes.HWND]
 user32.IsWindow.restype = wintypes.BOOL
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
@@ -232,6 +234,7 @@ WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_NOACTIVATE = 0x08000000
 CS_DBLCLKS = 0x0008
 SW_SHOWNOACTIVATE = 4
+SW_RESTORE = 9
 SWP_NOSIZE = 0x0001
 SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
@@ -1001,6 +1004,7 @@ class PetWindow:
         self.last_notice_show_log_at = 0.0
         self.next_notice_poll = 0.0
         self.next_health_write = 0.0
+        self.last_visibility_log_at = 0.0
         self.last_logged_notice_id: str | None = None
         self.defer_next_notice_until = 0.0
         self.last_reply_reference = ""
@@ -1504,6 +1508,29 @@ class PetWindow:
         self.badge_cache = self._focus_badge(result)
         self.say("这一轮先到这里，辛苦了。")
 
+    def _ensure_pet_visible(self, now: float | None = None) -> bool:
+        """Restore the top-level pet window after the shell hides or minimizes it."""
+        if not self.hwnd or not user32.IsWindow(self.hwnd):
+            return False
+        visible = bool(user32.IsWindowVisible(self.hwnd))
+        iconic = bool(user32.IsIconic(self.hwnd))
+        if visible and not iconic:
+            return True
+        user32.ShowWindow(self.hwnd, SW_RESTORE if iconic else SW_SHOWNOACTIVATE)
+        user32.SetWindowPos(
+            self.hwnd, ctypes.c_void_p(-1), self.x, self.y, self.width, self.height,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        )
+        restored = bool(user32.IsWindowVisible(self.hwnd))
+        if restored:
+            self.next_health_write = 0.0
+            if now is None:
+                now = time.monotonic()
+            if now - self.last_visibility_log_at >= 30.0:
+                self.last_visibility_log_at = now
+                log_notice_event("pet_reshown", f"x={self.x} y={self.y} iconic={iconic}")
+        return restored
+
     def _write_notification_health(self, now: float) -> None:
         if now < self.next_health_write or self.notifications is None:
             return
@@ -1522,7 +1549,8 @@ class PetWindow:
                 "width": self.width, "motion": self.motion_mode,
                 "database": str(path.resolve()), "database_file_id": stat.st_ino,
                 "active_notice_id": self.bubble.notice.request_id if self.bubble.notice else None,
-                "window_visible": bool(hwnd and user32.IsWindowVisible(hwnd)),
+                "window_visible": bool(self.hwnd and user32.IsWindowVisible(self.hwnd)),
+                "bubble_visible": bool(hwnd and user32.IsWindowVisible(hwnd)),
                 "bubble_rect": [rect.left, rect.top, rect.right, rect.bottom] if has_rect else None,
             }
             target = path.with_name("renderer-status.json")
@@ -2004,6 +2032,7 @@ class PetWindow:
                 if wparam == 1:
                     self.tick()
                 elif wparam == 2:
+                    self._ensure_pet_visible()
                     self.poll_notifications_safely()
                     self._poll_companion(time.monotonic())
                     self._poll_interaction(time.monotonic())

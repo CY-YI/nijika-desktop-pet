@@ -1,6 +1,7 @@
 """Verify a queued decision recovers when its bubble window becomes hidden."""
 
 import ctypes
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from notification_store import NotificationStore
-from pet import BubbleNotice, BubbleOverlay, PetWindow, render_bubble, user32, SWP_SHOWWINDOW
+from pet import (BubbleNotice, BubbleOverlay, PetWindow, render_bubble, user32,
+                 SW_SHOWNOACTIVATE, SW_RESTORE, SWP_SHOWWINDOW)
 
 
 class PetNotificationTests(unittest.TestCase):
@@ -62,6 +64,83 @@ class PetNotificationTests(unittest.TestCase):
               patch.object(user32, "GetWindowRect", side_effect=fill_rect)):
             self.assertTrue(bubble.ensure_display((10, 10, 320, 480)))
         self.assertTrue(move.call_args.args[-1] & SWP_SHOWWINDOW)
+
+    def test_hidden_pet_window_is_shown_again_without_activation(self):
+        window = object.__new__(PetWindow)
+        window.hwnd = 123
+        window.x, window.y = 20, 30
+        window.width, window.height = 260, 390
+        window.last_visibility_log_at = 0.0
+        window.next_health_write = 99.0
+        with (patch.object(user32, "IsWindow", return_value=True),
+              patch.object(user32, "IsWindowVisible", side_effect=[False, True]),
+              patch.object(user32, "IsIconic", return_value=False),
+              patch.object(user32, "ShowWindow") as show,
+              patch.object(user32, "SetWindowPos") as move,
+              patch("pet.log_notice_event") as log):
+            self.assertTrue(window._ensure_pet_visible(now=100.0))
+        show.assert_called_once_with(123, SW_SHOWNOACTIVATE)
+        self.assertTrue(move.call_args.args[-1] & SWP_SHOWWINDOW)
+        self.assertEqual(window.next_health_write, 0.0)
+        log.assert_called_once()
+
+    def test_minimized_pet_window_is_restored(self):
+        window = object.__new__(PetWindow)
+        window.hwnd = 123
+        window.x, window.y = 20, 30
+        window.width, window.height = 260, 390
+        window.last_visibility_log_at = 100.0
+        window.next_health_write = 99.0
+        with (patch.object(user32, "IsWindow", return_value=True),
+              patch.object(user32, "IsWindowVisible", side_effect=[True, True]),
+              patch.object(user32, "IsIconic", return_value=True),
+              patch.object(user32, "ShowWindow") as show,
+              patch.object(user32, "SetWindowPos") as move):
+            self.assertTrue(window._ensure_pet_visible(now=101.0))
+        show.assert_called_once_with(123, SW_RESTORE)
+        self.assertTrue(move.call_args.args[-1] & SWP_SHOWWINDOW)
+
+    def test_visible_or_invalid_pet_window_is_left_alone(self):
+        window = object.__new__(PetWindow)
+        window.hwnd = 123
+        with (patch.object(user32, "IsWindow", return_value=True),
+              patch.object(user32, "IsWindowVisible", return_value=True),
+              patch.object(user32, "IsIconic", return_value=False),
+              patch.object(user32, "ShowWindow") as show,
+              patch.object(user32, "SetWindowPos") as move):
+            self.assertTrue(window._ensure_pet_visible())
+        show.assert_not_called()
+        move.assert_not_called()
+
+        window.hwnd = 456
+        with (patch.object(user32, "IsWindow", return_value=False),
+              patch.object(user32, "ShowWindow") as show,
+              patch.object(user32, "SetWindowPos") as move):
+            self.assertFalse(window._ensure_pet_visible())
+        show.assert_not_called()
+        move.assert_not_called()
+
+    def test_health_reports_the_pet_window_instead_of_the_hidden_bubble(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = NotificationStore(Path(directory) / "notifications.sqlite3")
+            window = object.__new__(PetWindow)
+            window.notifications = store
+            window.next_health_write = 0.0
+            window.controls = None
+            window.settings_revision = 0
+            window.interaction = None
+            window.interaction_action = None
+            window.width = 260
+            window.motion_mode = "lively"
+            window.hwnd = 123
+            window.bubble = SimpleNamespace(hwnd=456, notice=None)
+            with (patch.object(user32, "GetWindowRect", return_value=False),
+                  patch.object(user32, "IsWindowVisible",
+                               side_effect=lambda hwnd: hwnd == 123)):
+                window._write_notification_health(1.0)
+            status = json.loads((Path(directory) / "renderer-status.json").read_text(encoding="utf-8"))
+            self.assertTrue(status["window_visible"])
+            self.assertFalse(status["bubble_visible"])
 
     def test_repeated_polls_keep_a_single_inline_reply_bubble(self):
         with tempfile.TemporaryDirectory() as directory:
