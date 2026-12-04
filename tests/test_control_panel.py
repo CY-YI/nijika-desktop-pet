@@ -466,6 +466,20 @@ class LocalAPITests(unittest.TestCase):
             self.call("/api/voice/preview", {"event": "task.choice"})
         self.assertEqual(invalid.exception.code, 400)
 
+    def test_notice_visibility_tracks_the_bubble_instead_of_the_pet_body(self):
+        request = self.app.notifications.create("Codex", "下一步", "先做哪项？", ["继续"])
+        status = self.app.store.root / "renderer-status.json"
+        status.write_text(json.dumps({
+            "heartbeat_at": time.time(), "window_visible": True,
+            "bubble_visible": False, "active_notice_id": request.id,
+        }), encoding="utf-8")
+        self.assertFalse(self.call("/api/notices/" + request.id)["visible"])
+        status.write_text(json.dumps({
+            "heartbeat_at": time.time(), "window_visible": True,
+            "bubble_visible": True, "active_notice_id": request.id,
+        }), encoding="utf-8")
+        self.assertTrue(self.call("/api/notices/" + request.id)["visible"])
+
     def test_start_restores_a_hidden_pet_without_spawning_another_process(self):
         status = self.app.store.root / "renderer-status.json"
         status.write_text(json.dumps({
