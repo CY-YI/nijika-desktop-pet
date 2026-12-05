@@ -8,7 +8,7 @@
 - [x] 同步 Codex/MAGPIE、Work、DSH、DS Bot 技能、接入规则和复制提示词；规则明确 `answered` 直接继续，只有 `pending` 才再次等待。
 - [x] 更新冻结 MCP、来源冒烟与桌宠 IPC 冒烟；真实源码桌宠气泡点击后，原创建调用返回 `answered`，候选 MCP 的同轮等待测试通过。
 - [x] 全量 Python 254 项（253 通过、1 跳过）、前端 20/20；冻结候选通过正式路径 stdio、20 种来源、4 路并发和 `wait_seconds` 默认 45 秒 schema 检查。
-- [x] 备份并更新正式 MCP：新 EXE 摘要 `D834D33170BEF8E7D85AC8615AF72FD8797E7050E90E5981CFA92C206EA7FF10`；回退点、待重连行为、验收证据与 GitHub 交付状态已回填。
+- [x] 备份并更新正式 MCP：新 EXE 摘要 `D834D33170BEF8E7D85AC8615AF72FD8797E7050E90E5981CFA92C206EA7FF10`；回退点、待重连行为与验收证据已回填。功能分支与公开 `main` 已同步；远端审计 190 个条目，WAV/MP3、SQLite、`.venv`、`build`、`dist*`、`backups`、`diagnostics` 均为 0。
 
 ## 2026-12-05 工作区清理与 GitHub 重新上传
 
