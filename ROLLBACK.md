@@ -1,5 +1,13 @@
 # 版本回退与本机备份
 
+## 2026-12-05 桌面交互同轮等待
+
+- 正式部署前备份在 `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-interaction-wait-20261205`。`MCP-before\` 保存原 onedir MCP，`app-before\` 保存更新前的 9 份文档与 2 份已安装技能，`notifications-before.sqlite3` 是用 SQLite 备份接口从实际数据目录生成的一致性快照，`deployment-before.json` 记录备份范围。部署候选另存于 `deployed-candidate\`，工作区源候选仍在 `dist-next\interaction-wait-20261205\`。
+- 本次只替换正式目录的 `dist\虹夏MCP-v2\虹夏MCP-v2.exe`，并更新 `app\` 根目录文档、`skills\nijika-agent-dialog\SKILL.md` 与 `plugins\nijika-work-local\skills\nijika-work-dialog\SKILL.md`。桌宠、审批程序、Hook 运行库、快捷方式、客户端配置、通知库和用户设置均未改变。
+- 原 MCP EXE 摘要为 `551CC26F6AF6755C6D2AD68DBD3CD09EDDB63F6C3F6830F5010C3477FC503317`，新 MCP EXE 摘要为 `D834D33170BEF8E7D85AC8615AF72FD8797E7050E90E5981CFA92C206EA7FF10`。正式 onedir 的 149 个文件已与候选逐项核对；活动旧会话占用目录时，原 EXE 临时保留为同目录的 `虹夏MCP-v2.running-interaction-wait-20261205.exe`，它不是启动入口。
+- 活动旧 MCP 进程仍使用已加载的旧映像；新任务或客户端重连后从标准路径加载新版。新版已通过正式路径的 stdio 冒烟、20 种来源、4 路并发和工具 schema 检查。
+- 回退时先让使用虹夏的客户端结束任务或断开 MCP，再关闭桌宠与设置中心。从 `MCP-before\` 恢复整份 `虹夏MCP-v2`，或在新版进程全部退出后用同目录的 `.running-interaction-wait-20261205.exe` 恢复原文件名；同时按 `app-before\` 恢复文档与技能。默认保留当前消息库、设置、快捷方式和 Agent 接入配置，只有明确需要旧消息时才使用 `notifications-before.sqlite3`。
+
 ## 2026-12-05 三期语音互动扩展
 
 - 正式部署前备份在 `%LOCALAPPDATA%\NijikaDesktopPet\local-upgrade-voice-phase3-20261205-002440`。备份根目录保存原 `虹夏桌宠.exe`、整份 `_nijika_pet_runtime`、`虹夏审批提醒.exe`、`notifications.sqlite3` 及当期文档。`notifications.sqlite3` 是用 SQLite 备份接口从实际数据目录 `C:\Users\CY\.nijika-desktop-pet\notifications.sqlite3` 生成的一致性快照。

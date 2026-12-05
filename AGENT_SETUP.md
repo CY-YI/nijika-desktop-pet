@@ -144,8 +144,8 @@ DSH 桌面实际使用 `dsh-mcp-client` 握手名；现已覆盖该名称及旧�
 Codex、ChatGPT Work、DSH 与 DS Bot 默认共用 `%USERPROFILE%\.nijika-desktop-pet\notifications.sqlite3`。更新桌宠与 MCP 后重新启动桌宠；已有旧 MCP 进程的待处理消息由兼容桥接保留原 ID，点击仍会回传。新配置不要继续指定旧 AppData 路径；隔离测试可显式设置 `NIJIKA_PET_DB_PATH`。
 
 1. 确认桌面能看到虹夏；在 Agent **新任务**里提出一个确实需要你二选一的简短问题。
-2. Agent 应调用 `request_decision`，气泡显示来源、问题、各选项的一句影响说明；点击后 Agent 应通过 `wait_for_reply`/`get_reply` 读回，并在**原聊天**写明所选项。
-3. 任务完成但内容太长时，Agent 可调用 `show_completion` 提醒你回聊天查看。`pending` 只表示本机排队，不代表气泡已显示或你已批准。
+2. Agent 应调用 `request_decision`，气泡显示来源、问题、各选项的一句影响说明。该调用默认等待桌面回复最多 45 秒；`answered` 会直接带回选项或文字，Agent 应在**原聊天**写明答案并继续。只有返回 `pending` 时，才用同一编号调用 `wait_for_reply` 继续等待。
+3. 任务完成但内容太长时，Agent 可调用 `show_completion` 提醒你回聊天查看。它是终态完成通知，不默认等待；`pending` 只表示本机排队，不代表气泡已显示或你已批准。
 4. 使用支持文字回复的版本时，可让 Agent 提一个开放式问题。确认气泡显示“输入回复”，发送文字后，在原对话核对 Agent 读到的要点。该功能使用已有虹夏 MCP 连接，客户端重连后发现 `request_text_reply`。
 
 晚到的点击保存在本机消息库，但 Agent 任务若已经结束，当前 stdio MCP **不会自动唤醒该任务**；在原聊天发送“继续”，技能要求先读取旧请求。Codex、Work、DSH 和 DS Bot 的长期等待与晚到回复仍需各自在新任务中现场验收。

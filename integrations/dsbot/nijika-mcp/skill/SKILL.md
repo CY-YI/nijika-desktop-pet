@@ -35,6 +35,13 @@ never approved. On `answered`, state the selected option in the DS Bot chat
 and continue. If the turn ends first, retain the request ID and call
 `get_reply` first on a resumed turn.
 
+`request_decision` and `request_text_reply` already wait inside the creation
+call for up to 45 seconds by default. If the creation result is `answered`,
+use its `choice`, `choice_description`, `choice_index`, or `reply_text`
+immediately and do not call `wait_for_reply` again. Only a `pending` creation
+result starts the repeated `wait_for_reply` loop above. `show_completion`
+remains a terminal acknowledgment and does not wait.
+
 ## Source identity
 
 The installed DS Bot connection supplies `Agent` / `DS Bot`. Omit

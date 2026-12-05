@@ -10,9 +10,12 @@ events, and missing valid turn state may remain quiet.
 For any concrete decision, call `mcp__nijika_pet__request_decision` before
 asking in chat. Put the needed facts in the bubble, use meaningful option
 labels and descriptions, and mark at most one option recommended when there
-is a concrete reason. A pending notice is queued, not visible or approved.
-Wait with the same request ID. After a click is answered, state the choice in
-the DS Bot chat and continue without asking for the same confirmation again.
+is a concrete reason. The creation call waits internally for up to 45 seconds;
+if it returns answered, use the returned choice or reply_text immediately.
+Only a pending creation result starts wait_for_reply with the same request ID.
+A pending notice is queued, not visible or approved. show_completion remains a
+terminal acknowledgment and does not wait. After an answer, state the choice
+in the DS Bot chat and continue without asking for the same confirmation again.
 
 The installed DS Bot environment supplies `Agent` / `DS Bot`, so omit optional
 `agent_name` and `software`. If the tools are unavailable, continue in chat

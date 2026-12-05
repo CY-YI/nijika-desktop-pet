@@ -12,7 +12,7 @@ import time
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from notification_store import NotificationStore
 from notice_source import resolve_source, NoticeSource
@@ -62,6 +62,10 @@ class CreatedResult(BaseModel):
     request_id: str | None
     status: str
     instruction: str
+    choice: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    choice_description: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    choice_index: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    reply_text: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ReplyResult(BaseModel):
@@ -87,6 +91,55 @@ def invalid_notice(error: ValueError) -> CreatedResult:
     )
 
 
+def _wait_for_notice(request_id: str, wait_seconds: int):
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        notice = store.get(request_id)
+        if notice is None or notice.status != "pending" or time.monotonic() >= deadline:
+            return notice
+        time.sleep(0.25)
+
+
+def _created_result(notice, wait_seconds: int) -> CreatedResult:
+    if notice is None:
+        return CreatedResult(
+            request_id=None, status="not_found",
+            instruction="The request was not found. Do not resend it automatically; check the original conversation or ask in chat.",
+        )
+    if notice.status == "answered":
+        if notice.reply_text is not None:
+            instruction = (
+                "Desktop reply received. Acknowledge the key points of reply_text in the original "
+                "conversation, then continue this task immediately. Do not call wait_for_reply or resend the question."
+            )
+        else:
+            instruction = (
+                "Desktop choice received. Acknowledge choice or reply_text in the original conversation, "
+                "then continue this task immediately. Do not call wait_for_reply or resend the question."
+            )
+    elif notice.status == "pending":
+        instruction = (
+            f"Still pending after {wait_seconds} seconds and remains queued. Do not end a task that needs "
+            "this answer: call wait_for_reply on this same request_id and keep waiting within the host limit. "
+            "Pending is not a decision or approval."
+        )
+    elif notice.status == "dismissed":
+        instruction = (
+            "The desktop request was dismissed without a reply. It is not approval. If the answer is still "
+            "required, ask in the original conversation instead of inventing one."
+        )
+    else:
+        instruction = (
+            "The request is no longer pending and has no usable answer. Do not treat it as approval; ask in "
+            "the original conversation before continuing."
+        )
+    return CreatedResult(**notice.result(), instruction=instruction)
+
+
+def _valid_wait_seconds(value: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 45
+
+
 @mcp.tool()
 def show_completion(task: str, summary: str, agent_name: str | None = None,
                     software: str | None = None, context: Context = None) -> CreatedResult:
@@ -106,8 +159,10 @@ def show_completion(task: str, summary: str, agent_name: str | None = None,
 @mcp.tool()
 def request_decision(task: str, question: str, options: list[DecisionOption],
                      agent_name: str | None = None, software: str | None = None,
-                     context: Context = None) -> CreatedResult:
-    """Ask a choice or let the user type their own answer in the same bubble. Keep task free of source prefixes."""
+                     wait_seconds: StrictInt = 45, context: Context = None) -> CreatedResult:
+    """Ask a choice and wait briefly for the desktop answer. Keep task free of source prefixes."""
+    if not _valid_wait_seconds(wait_seconds):
+        return invalid_notice(ValueError("wait_seconds must be an integer from 0 to 45"))
     if not 2 <= len(options) <= 3:
         return invalid_notice(ValueError("request_decision requires 2–3 explained choices"))
     if isinstance(question, str) and (len(question) > 80 or question.count("\n") > 2):
@@ -122,16 +177,16 @@ def request_decision(task: str, question: str, options: list[DecisionOption],
         record_call(notice.id)
     except ValueError as error:
         return invalid_notice(error)
-    return CreatedResult(
-        request_id=notice.id, status=notice.status,
-        instruction="Queued locally. Wait on this request_id; read reply_text for a typed answer or choice for a selected option. Acknowledge the response in the original conversation before continuing. Pending is not a decision.",
-    )
+    return _created_result(_wait_for_notice(notice.id, wait_seconds), wait_seconds)
 
 
 @mcp.tool()
 def request_text_reply(task: str, question: str, agent_name: str | None = None,
-                       software: str | None = None, context: Context = None) -> CreatedResult:
-    """Ask the user to type a short reply on the desktop. Use a new request only for a new question, never for host approval."""
+                       software: str | None = None, wait_seconds: StrictInt = 45,
+                       context: Context = None) -> CreatedResult:
+    """Ask for a short desktop reply and wait briefly. Never use this for host approval."""
+    if not _valid_wait_seconds(wait_seconds):
+        return invalid_notice(ValueError("wait_seconds must be an integer from 0 to 45"))
     if isinstance(question, str) and (len(question) > 80 or question.count("\n") > 2):
         return invalid_notice(ValueError("text reply questions must fit within 80 characters and 3 paragraphs"))
     try:
@@ -141,11 +196,7 @@ def request_text_reply(task: str, question: str, agent_name: str | None = None,
         record_call(notice.id)
     except ValueError as error:
         return invalid_notice(error)
-    return CreatedResult(
-        request_id=notice.id, status=notice.status,
-        instruction="Queued locally. Call wait_for_reply on this request_id and read reply_text when answered. "
-                    "Keep the ID in this conversation if it pauses, then call get_reply on resume. Never resend while pending.",
-    )
+    return _created_result(_wait_for_notice(notice.id, wait_seconds), wait_seconds)
 
 
 @mcp.tool()

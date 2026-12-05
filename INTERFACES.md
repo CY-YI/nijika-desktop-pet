@@ -83,7 +83,7 @@ POST /api/agents/plan 新增 agent_identity（可选，默认 Agent，最多20�
 
 ## 2026-10-28 来源显示接口
 
-`show_completion(task, summary, agent_name=None, software=None)` 和 `request_decision(task, question, options, agent_name=None, software=None)` 向后兼容原调用；Context 仍由 SDK 注入，不暴露为工具输入。Agent 最多 20 字符、软件最多 40 字符，均为单行显示文本。两种工具共享按请求解析规则，不缓存上一个调用者的来源。
+`show_completion(task, summary, agent_name=None, software=None)` 和 `request_decision(task, question, options, agent_name=None, software=None, wait_seconds=45)` 向后兼容原调用；Context 仍由 SDK 注入，不暴露为工具输入。Agent 最多 20 字符、软件最多 40 字符，均为单行显示文本。两种工具共享按请求解析规则，不缓存上一个调用者的来源。
 
 环境变量 `NIJIKA_HOST_NAME` 是明确软件；`NIJIKA_AGENT_NAME` 的旧产品别名 Codex/Work/DSH/Claude code 仍兼容。共享配置建议 auto + 无 HOST，新专属配置使用 Agent/软件两个字段。通知记录新增可选 `software`，回执字段与 ID 不变。旧记录缺少软件时渲染层按旧标签兼容，不覆写历史。
 
@@ -183,8 +183,8 @@ Agent 配置预览具有有效期；文件在预览后发生变化时拒绝覆�
 | 工具 | 输入 | 结果 |
 | --- | --- | --- |
 | `show_completion` | 任务标题、简短结果 | 生成“知道了”和“输入回复”按钮，返回 `request_id`。知道了记为回执，文字按 `reply_text` 读取 |
-| `request_decision` | 任务标题、最多 80 字且最多三段的问题、2–3 个 `label` + `description` 选项 | 预设选项下方提供“输入回复”，两种答案使用同一个 `request_id`。输入无效时返回 `status=invalid` 与修正提示 |
-| `request_text_reply` | 任务标题、最多 80 字且最多三段的问题，可选 `agent_name` 和 `software` | 直接在气泡显示输入区，返回原 `request_id`。可发送 1–500 字的多行文本 |
+| `request_decision` | 任务标题、最多 80 字且最多三段的问题、2–3 个 `label` + `description` 选项；可选 `wait_seconds` 0–45，默认 45 | 预设选项下方提供“输入回复”，两种答案使用同一个 `request_id`。工具在本次调用内等待；`answered` 直接返回 `choice` / `choice_description` / `choice_index` 或 `reply_text`，超时返回 `pending`。输入无效时返回 `status=invalid` 与修正提示 |
+| `request_text_reply` | 任务标题、最多 80 字且最多三段的问题，可选 `agent_name`、`software` 和 `wait_seconds` 0–45（默认 45） | 直接在气泡显示输入区，并在本次调用内等待。`answered` 返回 `reply_text`；超时返回 `pending` 和原 `request_id`。可发送 1–500 字的多行文本 |
 | `get_reply` | `request_id` | 返回 `pending` / `answered` / `dismissed` / `expired` / `not_found`。选择答案返回选项字段，文字答案返回 `reply_text` |
 | `wait_for_reply` | `request_id`、最长 60 秒 | 等待桌面回复。超时返回 `pending`，可沿用同一 ID |
 
@@ -194,7 +194,7 @@ Agent 配置预览具有有效期；文件在预览后发生变化时拒绝覆�
 
 设置中心本机演示由 `POST /api/notices/demo-text` 排队，重复点击复用仍待答的演示。`POST /api/skins/remove` 接收导入皮肤的 `id`，返回 `removed` 与 `reset_to_default`；同一通知服务的本机访问令牌仍适用。
 
-本阶段在同一用户机器上通过 stdio 和 SQLite 交换，不提供 HTTP/WebSocket、账户或第三方传输。Agent 来源名称由 MCP 服务启动环境决定，输入内容限制长度并作为纯文本绘制。`request_decision` 不接受只有 A/B 名称的字符串列表；每个选项名称最多占 20 个显示列，且必须有 6–48 字的一句话简介。短结果能放入问题正文时，Agent 应调用 `request_decision`、等候选择并在同一任务中继续，不重复要求聊天确认；复杂审阅才调用 `show_completion`。`show_completion` 与 `request_decision` 的输入无效时返回 `status=invalid`、空 `request_id` 和可修正的错误说明。示例按钮仍只影响本地演示；带 `request_id` 的真实提醒才写回队列。MCP 客户端是否继续等待取决于该客户端的调用流程；桌宠不会独立唤醒已经结束的 Agent 会话。
+本阶段在同一用户机器上通过 stdio 和 SQLite 交换，不提供 HTTP/WebSocket、账户或第三方传输。Agent 来源名称由 MCP 服务启动环境决定，输入内容限制长度并作为纯文本绘制。`request_decision` 不接受只有 A/B 名称的字符串列表；每个选项名称最多占 20 个显示列，且必须有 6–48 字的一句话简介。短结果能放入问题正文时，Agent 应调用 `request_decision`；工具默认在本次调用内等待最多 45 秒，`answered` 直接带回答案，只有 `pending` 才需要用原 `request_id` 调用 `wait_for_reply`。复杂审阅才调用 `show_completion`。`show_completion` 与 `request_decision` 的输入无效时返回 `status=invalid`、空 `request_id` 和可修正的错误说明。示例按钮仍只影响本地演示；带 `request_id` 的真实提醒才写回队列。`show_completion` 是非阻塞终态回执；桌宠不会独立唤醒已经结束的 Agent 会话。
 
 ## 本机运行与审批事件（2026-10-11）
 

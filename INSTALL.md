@@ -6,6 +6,12 @@
 
 当前 Windows 安装方式是双击 **Setup EXE**，按向导选择安装目录、桌面快捷方式和开机自启。默认位置为 `%LOCALAPPDATA%\NijikaDesktopPet\app`。便携 ZIP 的命令及选项见包内《解压后先看》。安装完成后从桌面快捷方式进入设置中心的“Agent 接入”页。维护者以 [本机收尾记录](PUBLISHING.md#2026-11-21-本机版本收尾) 核对验收范围。
 
+## 2026-12-05 桌面交互同轮等待
+
+正式 `%LOCALAPPDATA%\NijikaDesktopPet\app\dist\虹夏MCP-v2\虹夏MCP-v2.exe` 已更新为 SHA-256 `D834D33170BEF8E7D85AC8615AF72FD8797E7050E90E5981CFA92C206EA7FF10`。`request_decision` 与 `request_text_reply` 会在创建调用内等待桌面回复最多 45 秒；先回复时同一调用直接返回 `answered`，只有超时返回 `pending` 才需要按原 ID 继续等待。`show_completion` 仍是非阻塞终态回执。
+
+已打开的任务继续使用内存中的旧 MCP 映像；请新建任务，或在客户端的 MCP 服务列表中重连 `nijika-pet` 后使用新版。正式 onedir 的 149 个文件已与候选逐项核对，更新前备份和回退步骤见 [ROLLBACK.md](ROLLBACK.md)。
+
 ## 2026-11-18 桌宠与审批程序打包候选
 
 新构建由 Setup 或完整 ZIP 提供，桌宠与审批提醒 EXE 的安装位置与旧版相同。维护便携副本时，需同时保留 `dist/_nijika_pet_runtime/`、`dist/_nijika_hook_runtime/` 和 `dist/虹夏MCP-v2/_internal/`。旧安装可沿用原目录进行后续升级测试，确认既有快捷方式与 Hook 命令仍能启动新版；实际宿主的信任和通知状态以升级验收为准。
@@ -206,7 +212,7 @@ codex plugin list --marketplace nijika-local --json
 
 确认插件显示 `installed: true`、`enabled: true` 后，保持 `虹夏桌宠.exe` 运行，**重启 ChatGPT 桌面客户端**，从本机运行的 Work 新任务发起一条简短测试选择题，检查气泡能显示、点击后 Work 能读回选择。普通聊天或云端 Work 不会因为本机 Codex 配置而自动拥有这个 stdio 工具。插件说明仅指导 Agent 何时调用；模型是否主动调用仍需以新任务实测，不能由安装状态推断。需要将云端 Work 接入时，必须提供经过鉴权的远程 HTTPS MCP 端点，本机插件不能代替公网连接。请勿把本机消息库直接暴露到网络。
 
-Codex 全局技能和 Work 0.1.9 插件技能均要求在最终回复前主动检查完成提醒，并在一次 45 秒等待返回 `pending` 后复用原请求 ID 继续等待，最多约九分钟；若任务已结束，较晚的点击仍保存在消息库，但不会自动唤醒 Agent。在原会话发送“继续”后，技能要求先调用 `get_reply` 读取该请求。当前打开的 Codex/Work 任务不保证热更新；真实 Work 会话中的主动提醒、长等待和晚到回复仍按现场调用验收。
+Codex 全局技能和 Work 0.1.9 插件技能均要求在最终回复前主动检查完成提醒。选择或文字请求现在默认在同一次工具调用内等待最多 45 秒；`answered` 直接带回答案，只有 `pending` 才复用原请求 ID 继续调用 `wait_for_reply`，最多约九分钟。若任务已结束，较晚的点击仍保存在消息库，但不会自动唤醒 Agent；在原会话发送“继续”后，技能要求先调用 `get_reply` 读取该请求。当前打开的 Codex/Work 任务不保证热更新；真实 Work 会话中的主动提醒、长等待和晚到回复仍按现场调用验收。
 
 可用 `.\.venv\Scripts\python.exe tools\smoke_work_plugin.py` 在隔离消息库下验证插件启动入口及四个 MCP 工具，不会给正在运行的桌宠发送测试通知。
 
