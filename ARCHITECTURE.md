@@ -179,3 +179,7 @@ Windows 本机负责绘制和消息循环；图像生成只负责制作静态素
 - `SpriteSet` 在换皮肤时预加载并缩放全部待机帧，后续渲染不读取文件；平静表情按真实时长选帧，仍走原有连续变形和 Win32 DIB。动态关闭和临时互动优先，通知队列处理不变。设置页使用受限尺寸 WebP 试映同一时间线，不把视频运行时引入桌面。
 - `support_bundle.py` 只处理明确公开的作者资料。运行时默认从应用目录 `distribution/support.json` 读取；个人库中的本地修改优先。公开收款图必须匹配 JSON 内的摘要，避免升级后显示旧图。发布器优先使用仓库中经过校验的 `distribution/support.json` 与可选 `support.png` 自动带入安装包和源码包；`--support-bundle` 可用另一份导出 ZIP 覆盖仓库资料。两条路径都只读取白名单文件，不读取用户数据库。
 - Agent 向导向页面返回能力矩阵，保留备份/检测后变化拒绝与请求 ID 路由；Codex 同名未知服务拒绝自动改写。来源是展示元数据，不是跨用户认证；本轮不改变原生审批权限/信任，也不新增 Work/DSH 宿主事件桥接。
+
+## 2026-12-05 桌面交互同轮等待
+
+`request_decision` 和 `request_text_reply` 在创建 SQLite 通知后，于同一个同步 MCP 工具调用内轮询等待桌面回答，默认最多 45 秒。官方 SDK 将同步工具放到线程池执行，因此等待不会阻塞 stdio 事件循环；桌宠或其他进程对同一 SQLite 队列的点击/文字写入仍可被看到。回答先在等待窗口内到达时，原调用直接返回 `status=answered` 及 `choice`、`choice_description`、`choice_index` 或 `reply_text`；超时返回 `pending`，原 `request_id` 仍保留，Agent 再用 `wait_for_reply` 续等。`wait_seconds=0` 保留立即入队模式。该协议避免依赖第二次模型工具调用，同时保持 `show_completion` 为非阻塞终态回执；桌面程序原有轮询和写入路径不变。

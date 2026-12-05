@@ -55,15 +55,16 @@ for _client, _capability in CLIENT_CAPABILITIES.items():
 INSTALL_RULES = """虹夏桌面提醒规则：
 1. 实质成果太长、需要用户审阅时，调用 show_completion(task=30字内标题, summary=1–120字结果)，只发送一次；它只是通知，不是批准。即使只回答一句话或用户要求返回 JSON 也要提醒，JSON 原文改用安全摘要；只有内部标题生成、Codex 私有 helper/环境建议等明确后台任务、显式子任务或缺少有效轮次状态时保持安静。
 2. 简单选择或能完整放进气泡的短成果审阅，使用 request_decision(task=30字内标题, question=80字内且至多3段的完整正文, options=2–3项)。
-   每项必须含 label（不超过20显示列，约10个汉字）和 description（6–48字的一句影响说明）；最多一个 recommended=true，并在说明中解释理由。不能只写“方案A/方案B”。
-3. 用同一个 request_id 调用 wait_for_reply(timeout_seconds=45)，pending 时继续等待，最多12轮。
-   pending 只表示已排队，不能声称已显示或获准；不要重复发送同一问题，dismissed 也不是批准。
-4. 收到 answered 后，在原聊天明确复述所选项再继续，无需再次确认。会话中断时保留原 ID，恢复后先 get_reply；较晚点击不会自动唤醒已结束的任务，只有这时才需用户回原会话说“继续”。
+   每项必须含 label（不超过20显示列，约10个汉字）和 description（6–48字的一句影响说明）；最多一个 recommended=true，并在说明里解释理由。不能只写“方案A/方案B”。
+   该工具默认在本次调用内等待桌面回复最多45秒；收到 answered 时直接使用同一返回里的 choice、choice_description、choice_index 或 reply_text。
+3. 仅当 request_decision 返回 pending 时，才用同一个 request_id 调用 wait_for_reply(timeout_seconds=45)，pending 时继续等待，最多12轮。
+   pending 只表示已排队，不能声称已显示或获准；一次超时不是结束任务或伪造答案的理由，不要重复发送同一问题，dismissed 也不是批准。
+4. 收到 answered 后，在原聊天明确复述所选项或 reply_text 要点再继续，无需再次确认，也不要再调用一次 wait_for_reply。会话中断时保留原 ID，恢复后先 get_reply；较晚点击不会自动唤醒已结束的任务，只有这时才需用户回原会话说“继续”。
 5. status=invalid 时按错误修正并重试一次；读取技能失败不等于工具不可用。工具确实不可用或修正后仍失败时，如实报告并在聊天沟通。
 6. 在每轮最终回复前主动执行第1–2条检查，不能故意依赖 Codex Stop 兜底；兜底只会生成截断摘要。正常配置已提供 Agent/软件来源，默认省略可选 agent_name/software；DSH、WorkBuddy 等多模型宿主尤其不能把 Codex/宿主产品名当模型名。
 7. 以客户端实际暴露的工具名称为准（可能带 nijika_pet/nijika_work_pet 前缀），四个功能是 show_completion、request_decision、wait_for_reply、get_reply。气泡点击不代替客户端命令授权，不授予或绕过权限；注册 MCP 不等于已接通原生审批/完成事件钩子。
 8. 所有客户端共用通知核心和生命周期协议；单次 MCP 调用、读取 skill 或配置写入均不能证明每轮自动补发。必须分别报告主动调用验证与真实结束事件验证；不得让模型伪造 session_id/turn_id 或执行模拟事件冒充宿主验收。
-9. 需要我补充开放式回答且客户端可见 request_text_reply 时，用 task 和 question 发出文字回复气泡，用原 request_id 等待 reply_text。它计为本轮提醒，沿用前面的超时与续读规则。旧版客户端可在聊天中提问。
+9. 需要我补充开放式回答且客户端可见 request_text_reply 时，用 task 和 question 发出文字回复气泡。它同样默认在本次调用内等待最多45秒，answered 直接包含 reply_text；仅在返回 pending 时沿用原 request_id 和前面的等待规则。它计为本轮提醒。旧版客户端可在聊天中提问。
 """
 
 MAGPIE_SETUP = """【先核对 MAGPIE 与目标客户端】
@@ -87,6 +88,7 @@ GUIDES = {
         ],
         "prompt": "这个任务结束时，请用虹夏桌宠的 show_completion 给我发一条桌面完成提醒，标题写任务名，summary 写一句话结果。"
                   "如果中途需要我在两个方案里做选择，请改用 request_decision，每个选项写清楚名称和一句说明，然后等我点击。"
+                  "虹夏工具会在同一次调用内等待我点击；只有返回 pending 时，才继续用同一编号等待。"
                   "现在先调用一次工具让我确认链路是否通。",
         "tip": "持久规则让新任务知道每轮都要提醒，无需每轮重复粘贴；仅注册 MCP 不保证每次都会主动调用，Codex 的 Stop 兜底会补发漏掉的轮次提醒。命令审批与完成兜底另需四项原生钩子，且须本人审阅信任。",
     },
@@ -99,7 +101,8 @@ GUIDES = {
             "选择时由 Agent 等待并读回桌面点击，直接继续；只有任务已经结束后才需回原聊天说“继续”。",
         ],
         "prompt": "这个任务结束时，请调用虹夏桌宠的 show_completion 给我发一条桌面完成提醒。"
-                  "如果需要我在两个方案里选择，请调用 request_decision，每个选项写一句说明，然后等我桌面点击后再继续。",
+                  "如果需要我在两个方案里选择，请调用 request_decision，每个选项写一句说明，然后等我桌面点击后再继续。"
+                  "工具会在同一次调用内等待我点击；只有返回 pending 时，才继续用同一编号等待。",
         "tip": "仅限具备本机执行能力的 Work；首次接入后按客户端要求重载。普通决策通过 MCP，当前没有 Work 原生审批或完成兜底桥接。",
     },
     "dsh": {
@@ -111,7 +114,8 @@ GUIDES = {
             "桌面出现气泡后点击选项；如果点击较晚，回到该会话继续说“我回复了”即可读取结果。",
         ],
         "prompt": "这个任务结束时，请调用虹夏桌宠的 show_completion 发一条桌面完成提醒；"
-                  "需要我在多个方案里选择时，请用 request_decision 写清每个选项的名称和一句说明，然后等待我点击。",
+                  "需要我在多个方案里选择时，请用 request_decision 写清每个选项的名称和一句说明，然后等待我点击。"
+                  "工具会在同一次调用内等待我点击；只有返回 pending 时，才继续用同一编号等待。",
         "tip": "正常等待中的点击会直接回传；仅已结束的会话需说“我回复了”再读回。完成事件转接需新会话验收；当前未接 DSH 原生审批。",
     },
     "custom": {
@@ -122,7 +126,8 @@ GUIDES = {
             "AI 按提示词检测自身客户端、备份并合并配置与提醒规则；如需重载或本人确认，由它告知。",
         ],
         "prompt": "接入虹夏 MCP 服务后，请用客户端实际暴露的工具。任务结束时用 show_completion 发桌面完成提醒；"
-                  "需要我在方案间选择时用 request_decision，给出每个选项的名称和一句说明，等待我点击后再继续。",
+                  "需要我在方案间选择时用 request_decision，给出每个选项的名称和一句说明，等待我点击后再继续。"
+                  "工具会在同一次调用内等待我点击；只有返回 pending 时，才继续用同一编号等待。",
         "tip": "普通网页聊天无法读写本机文件；请发给能操作本机文件的 AI。生成文件不代表客户端已连接。",
     },
 }

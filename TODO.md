@@ -1,5 +1,15 @@
 # 当前待办
 
+## 2026-12-05 N52 桌面交互同轮等待修复
+
+- [x] 按用户确认的问题定义复现失败链：决策请求先入队，第二次 `wait_for_reply` 未被宿主接受，模型提前结束轮次，晚到答案无法回传。
+- [x] 需求、方案比较和 Won't-have 已写入 [N52 需求](REQUIREMENTS.md#2026-12-05-n52-桌面交互同轮等待修复)。
+- [x] 实现请求内等待：`request_decision` / `request_text_reply` 默认等待 45 秒，`answered` 携带答案，`pending` 保留原 ID；新增 0–45 秒参数校验与 `wait_seconds=0` 兼容。
+- [x] 同步 Codex/MAGPIE、Work、DSH、DS Bot 技能、接入规则和复制提示词；规则明确 `answered` 直接继续，只有 `pending` 才再次等待。
+- [x] 更新冻结 MCP、来源冒烟与桌宠 IPC 冒烟；真实源码桌宠气泡点击后，原创建调用返回 `answered`，候选 MCP 的同轮等待测试通过。
+- [x] 全量 Python 254 项（253 通过、1 跳过）、前端 20/20；冻结候选通过正式路径 stdio、20 种来源、4 路并发和 `wait_seconds` 默认 45 秒 schema 检查。
+- [x] 备份并更新正式 MCP：新 EXE 摘要 `D834D33170BEF8E7D85AC8615AF72FD8797E7050E90E5981CFA92C206EA7FF10`；回退点、待重连行为、验收证据与 GitHub 交付状态已回填。
+
 ## 2026-12-05 工作区清理与 GitHub 重新上传
 
 - [x] 清理 `build/` 和 `dist-next/` 旧候选，共回收约 6.5 GB；只保留当前三期候选 `dist-next/phase3-20261205`。

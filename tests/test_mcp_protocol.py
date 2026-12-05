@@ -29,6 +29,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                         result = await client.call_tool("request_decision", {
                             "task": "同一个任务", "question": "先核对哪项？",
                             "agent_name": identity, "software": "VS Code",
+                            "wait_seconds": 0,
                             "options": [{"label": "配置", "description": "先检查当前配置文件。"},
                                         {"label": "来源", "description": "先检查当前气泡来源。"}]})
                         notice = isolated.get(result.structured_content["request_id"])
@@ -73,7 +74,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                 async with Client(mcp_server.mcp, client_info=Implementation(name="gemini-cli", version="test")) as client:
                     await client.list_tools()
                     self.assertFalse(activity.snapshot(profile)["called"])
-                    result = await client.call_tool("request_decision", {"task":"宿主验证", "question":"先核对哪项？", "options":[
+                    result = await client.call_tool("request_decision", {"task":"宿主验证", "question":"先核对哪项？", "wait_seconds":0, "options":[
                         {"label":"配置", "description":"先核对客户端配置位置。"},
                         {"label":"气泡", "description":"先核对桌面消息与回执。"}]})
                     notice_id = result.structured_content["request_id"]
@@ -126,7 +127,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                             created = await client.call_tool("show_completion", {"task":"来源检查", "summary":"已完成隔离来源检查。"})
                             self.assertEqual(isolated.get(created.structured_content["request_id"]).agent, expected)
                             self.assertEqual(isolated.get(created.structured_content["request_id"]).software, software)
-                            decision = await client.call_tool("request_decision", {"task":"来源选择", "question":"先检查哪项？", "options":[
+                            decision = await client.call_tool("request_decision", {"task":"来源选择", "question":"先检查哪项？", "wait_seconds":0, "options":[
                                 {"label":"界面", "description":"先检查当前界面交互结果。"},
                                 {"label":"来源", "description":"先检查当前通知来源结果。"}]})
                             self.assertEqual(isolated.get(decision.structured_content["request_id"]).agent, expected)
@@ -173,7 +174,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(mcp_server.store.next_pending())
                     corrected = await client.call_tool(
                         "request_decision",
-                        {"task": "显示方式", "question": "请选择", "options": [
+                        {"task": "显示方式", "question": "请选择", "wait_seconds": 0, "options": [
                             {"label": "30秒后自动收起", "description": "减少桌面占用，但提醒可能被错过。"},
                             {"label": "保留到手动关闭", "description": "提醒一直显示，直到你手动关闭。"},
                         ]},
@@ -198,7 +199,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(unexplained.is_error)
                     created = await client.call_tool(
                         "request_decision",
-                        {"task": "下一步", "question": "采用哪个方案？",
+                        {"task": "下一步", "question": "采用哪个方案？", "wait_seconds": 0,
                          "options": [
                              {"label": "保留现状", "description": "不改动作，先验证提醒流程。", "recommended": True},
                              {"label": "增强动作", "description": "增加弹跳，让提醒更加醒目。"},
@@ -238,7 +239,7 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                 async with Client(mcp_server.mcp) as client:
                     created = await client.call_tool("request_text_reply", {
                         "task": "补充需求", "question": "请描述你需要的调整。",
-                        "agent_name": "ChatGPT", "software": "Codex",
+                        "agent_name": "ChatGPT", "software": "Codex", "wait_seconds": 0,
                     })
                     request_id = created.structured_content["request_id"]
                     waiting = await client.call_tool("wait_for_reply", {"request_id": request_id, "timeout_seconds": 1})
@@ -250,6 +251,126 @@ class MCPProtocolTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(reply["request_id"], request_id)
                         self.assertEqual(reply["status"], "answered")
                         self.assertEqual(reply["reply_text"], "先调整首页。\n保留现有导航。")
+            finally:
+                mcp_server.store = previous
+
+    async def test_decision_creation_waits_for_desktop_answer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = mcp_server.store
+            mcp_server.store = NotificationStore(Path(directory) / "notifications.sqlite3")
+            try:
+                async with Client(mcp_server.mcp) as client:
+                    async def answer_when_queued():
+                        for _ in range(100):
+                            notice = mcp_server.store.next_pending()
+                            if notice is not None:
+                                mcp_server.store.answer(notice.id, 1)
+                                return
+                            await asyncio.sleep(0.02)
+                        self.fail("decision request was not queued")
+
+                    responder = asyncio.create_task(answer_when_queued())
+                    created = await client.call_tool(
+                        "request_decision",
+                        {"task": "同轮等待", "question": "选择继续方式", "options": [
+                            {"label": "保留等待", "description": "原工具调用继续等待桌面回复。"},
+                            {"label": "立即返回", "description": "只入队并交回调用方继续等待。"},
+                        ]},
+                    )
+                    await responder
+                    payload = created.structured_content
+                    self.assertEqual(payload["status"], "answered")
+                    self.assertEqual(payload["choice"], "立即返回")
+                    self.assertEqual(payload["choice_description"], "只入队并交回调用方继续等待。")
+                    self.assertEqual(payload["choice_index"], 1)
+                    self.assertIn("continue this task", payload["instruction"])
+                    self.assertNotIn("reply_text", payload)
+            finally:
+                mcp_server.store = previous
+
+    async def test_text_reply_creation_waits_and_returns_reply_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = mcp_server.store
+            mcp_server.store = NotificationStore(Path(directory) / "notifications.sqlite3")
+            try:
+                async with Client(mcp_server.mcp) as client:
+                    async def reply_when_queued():
+                        for _ in range(100):
+                            notice = mcp_server.store.next_pending()
+                            if notice is not None:
+                                self.assertTrue(mcp_server.store.answer_text(
+                                    notice.id, "先检查首页。\n保留现有导航。"))
+                                return
+                            await asyncio.sleep(0.02)
+                        self.fail("text reply request was not queued")
+
+                    responder = asyncio.create_task(reply_when_queued())
+                    created = await client.call_tool("request_text_reply", {
+                        "task": "文字等待", "question": "请描述下一步调整。",
+                    })
+                    await responder
+                    payload = created.structured_content
+                    self.assertEqual(payload["status"], "answered")
+                    self.assertEqual(payload["reply_text"], "先检查首页。\n保留现有导航。")
+                    self.assertNotIn("choice", payload)
+                    self.assertNotIn("choice_index", payload)
+                    self.assertIn("reply_text", payload["instruction"])
+            finally:
+                mcp_server.store = previous
+
+    async def test_creation_timeout_returns_pending_and_late_reply_remains_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = mcp_server.store
+            mcp_server.store = NotificationStore(Path(directory) / "notifications.sqlite3")
+            try:
+                async with Client(mcp_server.mcp) as client:
+                    started = asyncio.get_running_loop().time()
+                    created = await client.call_tool(
+                        "request_decision",
+                        {"task": "超时等待", "question": "选择稍后处理", "wait_seconds": 1, "options": [
+                            {"label": "稍后继续", "description": "保留原请求，回到聊天后继续等待。"},
+                            {"label": "结束请求", "description": "关闭桌面问题并结束当前等待。"},
+                        ]},
+                    )
+                    elapsed = asyncio.get_running_loop().time() - started
+                    payload = created.structured_content
+                    self.assertEqual(payload["status"], "pending")
+                    self.assertGreaterEqual(elapsed, 0.8)
+                    self.assertLess(elapsed, 3.0)
+                    self.assertIn("wait_for_reply", payload["instruction"])
+                    request_id = payload["request_id"]
+                    self.assertEqual(mcp_server.store.get(request_id).status, "pending")
+                    mcp_server.store.answer(request_id, 0)
+                    reply = await client.call_tool("get_reply", {"request_id": request_id})
+                    self.assertEqual(reply.structured_content["status"], "answered")
+                    self.assertEqual(reply.structured_content["choice"], "稍后继续")
+            finally:
+                mcp_server.store = previous
+
+    async def test_invalid_wait_seconds_creates_no_notice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous = mcp_server.store
+            mcp_server.store = NotificationStore(Path(directory) / "notifications.sqlite3")
+            try:
+                async with Client(mcp_server.mcp) as client:
+                    for invalid in (-1, 46, True):
+                        with self.subTest(wait_seconds=invalid):
+                            result = await client.call_tool(
+                                "request_decision",
+                                {"task": "等待参数", "question": "选择一项",
+                                 "wait_seconds": invalid, "options": [
+                                     {"label": "方案一", "description": "允许继续当前等待与提交。"},
+                                     {"label": "方案二", "description": "停止当前等待并结束请求。"},
+                                 ]},
+                            )
+                            if isinstance(invalid, bool):
+                                self.assertTrue(result.is_error, result)
+                                self.assertIn("wait_seconds", result.content[0].text)
+                            else:
+                                self.assertFalse(result.is_error, result)
+                                self.assertEqual(result.structured_content["status"], "invalid")
+                                self.assertIn("wait_seconds", result.structured_content["instruction"])
+                    self.assertIsNone(mcp_server.store.next_pending())
             finally:
                 mcp_server.store = previous
 

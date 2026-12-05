@@ -1,6 +1,6 @@
 # 虹夏统一通知协议 v1
 
-所有客户端共用 `notification_lifecycle.py`、`notification_policy.py` 和 SQLite 通知队列。客户端模块只将真实宿主事件映射成以下格式，不自行决定摘要、去重或补发。常规四个 MCP 工具保持兼容；当 `request_text_reply` 成功创建通知时，也会标记同轮已通知。
+所有客户端共用 `notification_lifecycle.py`、`notification_policy.py` 和 SQLite 通知队列。客户端模块只将真实宿主事件映射成以下格式，不自行决定摘要、去重或补发。常规 MCP 工具保持兼容；`request_decision` 与 `request_text_reply` 现在默认在创建调用内等待最多 45 秒，`answered` 直接携带答案，只有 `pending` 才需要继续调用 `wait_for_reply`。当这些请求成功创建通知时，也会标记同轮已通知。
 
 ## 接入与能力
 

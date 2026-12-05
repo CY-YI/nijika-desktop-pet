@@ -30,19 +30,31 @@ async def main() -> None:
             assert {"show_completion", "request_decision", "get_reply", "wait_for_reply"}.issubset(
                 {tool.name for tool in tools.tools}
             )
-            created = await client.call_tool(
+            store = NotificationStore(path)
+            pending = asyncio.create_task(client.call_tool(
                 "request_decision",
                 {"task": "打包验证", "question": "请选择", "options": [
                     {"label": "保持现状", "description": "先不改动，继续核对当前运行效果。", "recommended": True},
                     {"label": "优化提醒", "description": "增加说明，让桌面选择更容易理解。"},
                 ]},
-            )
+            ))
+            for _ in range(100):
+                notice = store.next_pending()
+                if notice is not None:
+                    break
+                await asyncio.sleep(0.02)
+            else:
+                pending.cancel()
+                raise AssertionError("decision request was not queued")
+            assert notice.choice_recommended == (True, False)
+            store.answer(notice.id, 1)
+            created = await pending
             assert not created.is_error and created.structured_content
             request_id = created.structured_content["request_id"]
-            store = NotificationStore(path)
-            assert store.next_pending().id == request_id
-            assert store.get(request_id).choice_recommended == (True, False)
-            store.answer(request_id, 1)
+            assert request_id == notice.id
+            assert created.structured_content["status"] == "answered"
+            assert created.structured_content["choice"] == "优化提醒"
+            assert created.structured_content["choice_index"] == 1
             result = await client.call_tool("get_reply", {"request_id": request_id})
             assert result.structured_content["status"] == "answered"
             assert result.structured_content["choice"] == "优化提醒"

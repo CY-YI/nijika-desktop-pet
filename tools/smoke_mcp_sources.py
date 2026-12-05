@@ -67,7 +67,7 @@ async def verify(executable: Path) -> None:
                     receipt = (await client.call_tool("get_reply", {"request_id": completion_id})).structured_content
                     assert receipt["reply_text"] == "请确认安装步骤。" and receipt["choice"] is None
                 decision = await client.call_tool("request_decision", {
-                    "task": "source-choice", "question": "Which check?", "options": [
+                    "task": "source-choice", "question": "Which check?", "wait_seconds": 0, "options": [
                         {"label": "Source", "description": "Check the caller source.", "recommended": True},
                         {"label": "Preview", "description": "Check the preview display."},
                     ],
@@ -107,7 +107,7 @@ async def verify(executable: Path) -> None:
                 os.environ, NIJIKA_PET_DB_PATH=str(database), NIJIKA_AGENT_NAME="DSH", NIJIKA_HOST_NAME=""))
             async with Client(params, client_info=Implementation(name=caller, version="concurrent-check")) as client:
                 result = await client.call_tool("request_decision", {
-                    "task": "same-task", "question": "Which check?", "options": [
+                    "task": "same-task", "question": "Which check?", "wait_seconds": 0, "options": [
                         {"label": "Source", "description": "Check the caller source."},
                         {"label": "Preview", "description": "Check the preview display."}]})
                 request_id = result.structured_content["request_id"]

@@ -93,16 +93,22 @@ async def main(source: bool) -> None:
                                            env=environment)
             async with Client(params) as client:
                 question = "发布说明：双击虹夏桌宠即可看到坐姿角色。Codex 的选择题可在气泡中直接回答。接受这段说明吗？"
-                created = await client.call_tool(
+                request_task = asyncio.create_task(client.call_tool(
                     "request_decision",
                     {"task": "文案审阅", "question": question, "options": [
                         {"label": "接受文案", "description": "采用这段文案，无需回到聊天确认。"},
                         {"label": "需要修改", "description": "暂不定稿，后续再说明修改要求。"},
                     ]},
-                )
-                assert not created.is_error and created.structured_content
-                request_id = created.structured_content["request_id"]
-                assert NotificationStore(path).get(request_id).status == "pending"
+                ))
+                for _ in range(100):
+                    pending = NotificationStore(path).next_pending()
+                    if pending is not None:
+                        break
+                    await asyncio.sleep(0.05)
+                else:
+                    request_task.cancel()
+                    raise AssertionError("decision request was not queued")
+                request_id = pending.id
                 image, actions, _, _ = render_bubble(
                     BubbleNotice(
                         "Codex · 文案审阅", question,
@@ -119,11 +125,11 @@ async def main(source: bool) -> None:
                 left, top, right, bottom = actions[0]
                 x, y = (left + right) // 2, (top + bottom) // 2
                 user32.SendMessageW(bubble, 0x0202, 0, x | (y << 16))
-                result = await client.call_tool(
-                    "wait_for_reply", {"request_id": request_id, "timeout_seconds": 5}
-                )
-                assert result.structured_content["status"] == "answered", result
-                assert result.structured_content["choice"] == "接受文案", result
+                created = await request_task
+                assert not created.is_error and created.structured_content, created
+                assert created.structured_content["status"] == "answered", created
+                assert created.structured_content["request_id"] == request_id, created
+                assert created.structured_content["choice"] == "接受文案", created
                 assert NotificationStore(path).next_pending() is None
         finally:
             window = visible_window(WINDOW_CLASS)
